@@ -1,0 +1,102 @@
+"""Synthetic hand-offs between workflows (CPU, about 40 s): refits-classical -> recovery; refits-classical ->
+matched-classical -> matched-analyse (with the classical parity gate). Also the input checks: missing or empty unit
+folders, parameter lock of an output folder, conflicting merged units, refit specs a scheme cannot provide.
+SYNTHETIC DATA only."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from eeg_label_auditing import recovery, units
+from eeg_label_auditing.workflows import synthetic
+
+ROOT = Path(__file__).resolve().parents[1]
+ENV = {**os.environ, "PYTHONPATH": str(ROOT / "src"), "PYTHONDONTWRITEBYTECODE": "1"}
+
+
+def run(*args):
+    return subprocess.run([sys.executable, "-m", "eeg_label_auditing", *map(str, args)], capture_output=True, text=True, env=ENV)
+
+
+@pytest.fixture(scope="module")
+def chain(tmp_path_factory):
+    w = tmp_path_factory.mktemp("chain") / "work dir"
+    synthetic.make_store(w / "store", participants=4, trials=40)
+    r = run("refits-classical", "--store", w / "store", "--cohort", "dreyer2023", "--stage", "all", "--out", w / "units" / "classical", "--workers", 4)
+    assert r.returncode == 0, r.stderr
+    return w
+
+
+def test_refits_to_recovery(chain):
+    out = chain / "results" / "classical.json"                       # results/ does not exist yet
+    r = run("recovery", "--kind", "classical", "--units", chain / "units" / "classical", "--out", out)
+    assert r.returncode == 0, r.stderr
+    res = json.loads(out.read_text())
+    assert res["n_participants"] == 4 and all(f"C{i}" in res for i in range(6))
+
+
+def test_refits_to_matched_analysis(chain):
+    r = run("matched-classical", "--store", chain / "store", "--refits", chain / "units" / "classical", "--out", chain / "units" / "matched", "--workers", 4)
+    assert r.returncode == 0, r.stderr
+    out = chain / "results" / "matched.json"
+    r = run("matched-analyse", "--refits", chain / "units" / "classical", "--matched", chain / "units" / "matched", "--out", out)
+    assert r.returncode == 0, r.stderr
+    res = json.loads(out.read_text())
+    assert res["E1_P_primary_k10"]["contrasts"]
+    for blk in res["E1_P_primary_k10"]["contrasts"].values():
+        assert blk["primary"]["newcombe_method"] == 10
+
+
+def test_parameter_lock(chain):
+    r = run("refits-classical", "--store", chain / "store", "--cohort", "dreyer2023", "--stage", "all", "--decoders", "TSLR",
+            "--out", chain / "units" / "classical")
+    assert r.returncode != 0 and "other parameters" in r.stderr and "decoders" in r.stderr and "Traceback" not in r.stderr
+
+
+def test_conflicting_merge_is_an_error(chain, tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir(), b.mkdir()
+    src = units.unit_path(chain / "units" / "classical", 1)
+    shutil.copy(src, a / src.name)
+    u = units.load(src)
+    u["G500__TSLR__pred"] = 1 - u["G500__TSLR__pred"]
+    units.atomic_savez(b / src.name, **u)
+    with pytest.raises(RuntimeError, match="disagrees"):
+        list(recovery.iter_units([a, b]))
+    assert len(list(recovery.iter_units([a, a]))) == 1                 # identical copies merge
+
+
+def test_scheme_without_requested_dose(chain, tmp_path):
+    r = run("refits-classical", "--store", chain / "store", "--cohort", "dreyer2023", "--scheme", "partition_v1", "--out", tmp_path / "o")
+    assert r.returncode != 0 and "scheme partition_v1 has 0" in r.stderr and "Traceback" not in r.stderr
+
+
+@pytest.mark.parametrize("cmd", [
+    ("recovery", "--kind", "classical", "--units", "{e}", "--out", "{t}/x.json"),
+    ("matched-analyse", "--refits", "{a}", "--matched", "{a}", "--out", "{t}/x.json"),
+    ("external-recipe-analyse", "--units", "{a}", "--out", "{t}/x.json"),
+    ("label-free", "--store", "{a}", "--out", "{t}/x.json"),
+])
+def test_missing_or_empty_inputs(tmp_path, cmd):
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    args = [c.format(e=empty, a=tmp_path / "absent", t=tmp_path) for c in cmd]
+    r = run(*args)
+    assert r.returncode == 3 and "missing input" in r.stderr and "Traceback" not in r.stderr, r.stderr
+
+
+def test_newcombe_rejects_invalid_counts():
+    r = run("newcombe", 0, 0, 0, 0)
+    assert r.returncode == 2 and "error" in r.stderr and "Traceback" not in r.stderr
+
+
+def test_partial_unit_names_never_match(tmp_path):
+    units.atomic_savez(units.unit_path(tmp_path, 7), y=np.zeros(3))
+    (tmp_path / ".unit_008.partial.npz").write_bytes(b"x")              # an interrupted write
+    assert [f.name for f in units.unit_files(tmp_path)] == ["unit_007.npz"]

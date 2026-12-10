@@ -1,0 +1,62 @@
+# Provenance
+
+## Origin
+
+The code was ported from the authors' private research code (not public) at research commit
+`f35dfb0247ad0ee213c4f02f359469fbccf4a6bf`. The research history is not part of this repository. The authors keep
+a file-level map with their private research record, together with the receipts of the mechanical ports. The map
+gives, for each package file, its research source files, the SHA-256 of both, the derivation and the verification.
+
+How modules were derived:
+
+* **ported verbatim, except the changes listed below** (names, imports and docstrings neutralised): designs, scoring,
+  stats, matched, recovery, spd, decoders, windowing, gdf, recipe_adapter, the matched-refit analysis and the
+  label-free case;
+* **adapted** (the runners of the original analyses, re-organised as commands; protocol constants unchanged): refits,
+  matched arms, realistic cases, external recipe, data readers and stores;
+* **new**: command line, unit I/O helpers, the synthetic demonstration and the tests.
+
+## Changes with respect to the original analysis code
+
+* Paired intervals: Newcombe method 10 is the default (`matched.paired(method=10)`; `matched-analyse
+  --newcombe-method`). The original helper described itself as method 10 but computed method 8 (uncorrected phi).
+  That arithmetic is kept as the labelled legacy option. On the 232 paired intervals of the reported comparison,
+  method 10 widens 76 and changes no classification.
+* Both network trainers are available: the final-epoch output of the first analysis and the per-epoch read-outs of the
+  later ones (`refits-network --trainer final|readouts`).
+* The network seed-agreement analysis now merges, per participant, all directories registered under one key. The
+  original read only one directory per key.
+* Output key names of the matched-refit analysis are kept, so that aggregates can be compared leaf by leaf. One
+  descriptive title (`E1_P_primary_k10.label`) was reworded, and the S8 title now states its Holm family size.
+* Input handling (no effect on any computed value): absent or empty unit folders and data folders are reported as
+  missing inputs. Merging unit folders that hold different copies of the same prediction key is an error. Refit
+  commands lock their parameters per output folder (`RUN_PARAMS.json`). `--refits` is validated against the flip
+  scheme before any fitting. A network analysis without per-epoch read-outs omits the per-epoch tables instead of
+  writing empty ones. `external-recipe-run` accepts the eligibility JSON (`--eligible`).
+
+## Checks against the original code (same agent, with AI assistance; not independent)
+
+The checks below were run in the authors' private research environment. They are **not reproducible from this
+repository alone**: they import the original research code, and they read stored prediction units of the real
+datasets. Their scripts and logs are kept with the private research record. The tests shipped in `tests/` are listed
+separately.
+
+| Check (private environment) | Scope | Result |
+|---|---|---|
+| Source-vs-port equivalence on synthetic inputs | designs, statistics, scoring, decisions, decoders, networks (CPU), recovery rules, segment and copies protocols, window recipe, matched analysis, external-recipe analysis, label-free case | 15 tests, all exact (bitwise) |
+| Matched-refit analysis from the stored units, method 8 vs the stored first-analysis output | 27,905 leaves | all equal, except the one reworded title |
+| Same, method 10 vs the corrected interval table | 232 intervals | limits equal (difference 0), Holm p and classes equal; 76 widened, 0 classes changed |
+| Recovery analyses from the stored units vs the original module | 10 studies x 4 estimator variants | all leaves equal |
+| Recovery analyses (reported variant) vs the stored historical aggregates | 10 studies, 11,407 leaves | within 1e-9 (largest difference 4.5e-13) |
+| External-recipe analysis from the stored units vs the stored output | 145 leaves | all equal |
+
+Shipped tests (`tests/`): unit tests of the statistics, designs, scoring and networks; regression pins for the 232
+paired intervals; `--help` for every command; missing-input and parameter-lock behaviour; and synthetic end-to-end
+chains (refits → recovery; refits → matched arms → matched-refit analysis; the synthetic demonstration in a path
+with spaces). The fixture's intervals come from the research analysis, whose arithmetic this package ports. The tests
+therefore pin the port to those values: a regression check, not an independent validation.
+
+Not re-run: the refit and fitting stages on real data (decoder and network training), the data readers on the raw
+data, and the store builders. Network predictions are not expected to be bit-identical across devices, library
+versions or model groupings. With several CPU threads, the grouped-network invariance fixture differs from the
+one-at-a-time fit by up to about 7e-4 (tests run single-threaded).

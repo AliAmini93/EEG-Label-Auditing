@@ -1,0 +1,10 @@
+# Tested with Python 3.11.15. Versions are the tested ones, not minimum requirements.
+numpy==1.26.4
+scipy==1.16.0
+scikit-learn==1.6.1
+# optional: network workflows
+torch==2.9.1
+# optional: dataset readers (GDF) and the external-recipe workflow
+mne==1.11.0
+# tests
+pytest==9.1.1

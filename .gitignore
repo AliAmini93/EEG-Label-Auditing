@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+# data, stores, units and outputs never belong in the repository
+*.npz
+*.npy
+*.dat
+*.gdf
+*.mat
+*.edf
+/data/
+/stores/
+/units/
+/results/
+/outputs/
+/demo*/
+# local configuration and secrets
+*.local.json
+local_paths*.json
+.env
