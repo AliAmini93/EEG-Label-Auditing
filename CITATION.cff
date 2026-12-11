@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "Citation details are pending: the accompanying manuscript is in preparation, and there is no DOI or published article yet. Ask the repository owners before citing."
+message: "Citation details are pending; there is no DOI or published article yet. Ask the repository owners before citing."
 title: "EEG label auditing"
 type: software
 version: 0.1.0.dev0

@@ -109,14 +109,14 @@ python -m eeg_label_auditing newcombe 5 9 36 33 --method 8   # legacy
 
 | Code | Meaning |
 |---|---|
-| G500, G1000, G2000 | trial-grouped routes (all windows of a trial in one fold), 0.5-, 1- or 2-s window spacing |
+| G500, G1000, G2000 | trial-grouped reference pipelines (all windows of a trial in one fold), 0.5-, 1- or 2-s window spacing |
 | W500, W1000 | window-level routes (windows of one trial may sit in training and test folds) |
 | N2000 | non-overlapping windows, folds over windows |
 | Sin, Sout | TS+LR with supervised feature selection inside / outside the cross-validation folds |
-| S, S0 | networks: best-test-epoch selection, and the same selection with the participant's own trial left out |
-| DG, DW; HR, HG | DEAP segment routes (trial-grouped, window-level); HS-Stroke routes (folds over rows, over waveforms) |
+| S, S0 | networks: best-test-epoch selection, and the same selection made, for each test trial, on the fold's other held-out trials (the scored trial left out) |
+| DG, DW; HR, HG | DEAP segments: trial-grouped reference (DG) and window-level route (DW); HS-Stroke: folds over rows (route, HR) and over distinct waveforms (reference, HG) |
 | LD, IRL, PERM-F, PERM-RF, HTc | audit arms: low-dose own-label flips, independent random labels (q = 0.5), permuted labels with fixed folds, permuted labels with refreshed folds, the common Horvitz-Thompson statistic |
-| E1_P | primary matched-refit contrast (LD vs IRL, k = 10 refits) |
+| E1_P | primary matched-refit family: N2000 at k = 10 refits, LD vs IRL and LD vs PERM-F for each decoder (Holm over 14 tests) |
 | F1, F3 (`refits-lowdose --module`) | low-dose flips (q = 0.0125) and exact-count flips per class |
 | C0-C5, H0-H9, A4 | decision families of the recovery analyses (classical C, network H) and the structural check of the matched analysis |
 | q, k | flip dose (probability) and number of refits per dose |

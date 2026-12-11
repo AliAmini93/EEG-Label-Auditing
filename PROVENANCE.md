@@ -34,7 +34,7 @@ How modules were derived:
   scheme before any fitting. A network analysis without per-epoch read-outs omits the per-epoch tables instead of
   writing empty ones. `external-recipe-run` accepts the eligibility JSON (`--eligible`).
 
-## Checks against the original code (same agent, with AI assistance; not independent)
+## Checks against the original code (run with AI assistance in the workflow that made the port; not independent)
 
 The checks below were run in the authors' private research environment. They are **not reproducible from this
 repository alone**: they import the original research code, and they read stored prediction units of the real

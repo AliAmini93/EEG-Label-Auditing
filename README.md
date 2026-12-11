@@ -1,11 +1,13 @@
 # EEG label auditing
 
-Code for own-label refit audits of EEG decoding pipelines. The audits test whether a pipeline's held-out scores
-depend on the labels it was given for its test rows (an "own-label path", for example samples shared between training
-and test windows). Estimators then try to recover the leak-free accuracy from the same refits.
+Code for own-label refit audits of EEG decoding pipelines. The audits test whether a pipeline's prediction for a
+held-out unit depends on the label assigned to that same unit (own-label dependence). A leakage route, for example
+samples shared between training and test windows, can create such dependence; a rejection does not by itself
+identify the route or measure score inflation. Recovery estimators then try to estimate, from the same refits, the
+score of a specified reference pipeline (not a leak-free or generalisation accuracy).
 
-**Status: private, pre-publication.** The accompanying manuscript is in preparation and has not been submitted or
-peer reviewed. This repository has no public release, no DOI and no licence yet (see [Licensing](#licensing)).
+**Status: private, pre-publication; not peer reviewed.** This repository has no public release, no DOI and no
+licence yet (see [Licensing](#licensing)).
 
 ## What is here
 
@@ -15,7 +17,7 @@ peer reviewed. This repository has no public release, no DOI and no licence yet 
 | `src/eeg_label_auditing/workflows/` | 16 command-line workflows (`python -m eeg_label_auditing --help`) |
 | `configs/analysis_runs.json` | parameters of the analysis runs reported in the manuscript, per analysis |
 | `docs/` | [WORKFLOWS.md](docs/WORKFLOWS.md) (command order per analysis, glossary, unsupported parts), [UNIT_LAYOUT.md](docs/UNIT_LAYOUT.md), [DATA_ACCESS.md](docs/DATA_ACCESS.md) |
-| `tests/` | unit tests, command-line tests and synthetic end-to-end tests (CPU) |
+| `tests/` | unit tests, command-line tests, synthetic end-to-end tests, published worked examples and regression pins against a cohort-level fixture (CPU) |
 | `PROVENANCE.md` | where the code comes from and how it was checked against the original analysis code |
 | `NOTICE.md` | third-party software and datasets |
 
@@ -44,8 +46,16 @@ folder and refuse to add units built with other parameters.
 
 ## Synthetic results versus reported results
 
-`synthetic-demo` and the tests use **synthetic data only**. Their numbers are demonstrations, never results of the
-study. The reported results come from the workflows in [docs/WORKFLOWS.md](docs/WORKFLOWS.md), run on the datasets in
+`synthetic-demo` and the tests run on **synthetic data**, with two exceptions. Numbers from the demonstration and
+from the synthetic tests are never results of the study. The exceptions: `tests/test_newcombe.py` checks the
+paired interval against the published worked examples of Newcombe (1998, Table III), and the regression fixture
+`tests/fixtures/paired_contrasts_232.tsv` holds cohort-level aggregates of the reported matched-refit comparison
+(counts of flagged participants, interval limits, Holm p values, guard results and classifications; no
+participant-level values), to which `tests/test_paired_contrasts.py` pins the paired-interval code. These pins
+check agreement with the original analysis arithmetic; they are not an independent validation and do not
+reproduce the study (PROVENANCE.md).
+
+The reported results come from the workflows in [docs/WORKFLOWS.md](docs/WORKFLOWS.md), run on the datasets in
 [docs/DATA_ACCESS.md](docs/DATA_ACCESS.md) with the parameters in `configs/analysis_runs.json`.
 
 Network predictions depend on the device, the library versions and the grouping of models into training blocks.
@@ -77,5 +87,5 @@ no licence grant. Third-party software and datasets keep their own licences (NOT
 
 ## Citation
 
-Citation details are pending: the manuscript is in preparation and there is no DOI yet. `CITATION.cff` holds the
-software metadata only.
+Citation details are pending; there is no DOI or published article yet. `CITATION.cff` holds the software
+metadata only.
