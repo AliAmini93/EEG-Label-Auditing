@@ -103,3 +103,39 @@ def _jsonable(o):
     if isinstance(o, Path):
         return str(o)
     raise TypeError(f"not JSON serialisable: {type(o).__name__}")
+
+
+def fmt_cell(v) -> str:
+    """TSV cell: floats with repr precision (unrounded), booleans as True/False, None as empty."""
+    if v is None:
+        return ""
+    if isinstance(v, (bool, np.bool_)):
+        return str(bool(v))
+    if isinstance(v, (float, np.floating)):
+        return repr(float(v))
+    if isinstance(v, (list, tuple, dict)):
+        return json.dumps(v, default=_jsonable)
+    return str(v)
+
+
+def atomic_tsv(path: str | Path, rows: list[dict], header_lines: tuple = ()) -> Path:
+    """Write rows as a tab-separated table atomically (columns from the first row, in order; '#' lines first)."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    cols = list(rows[0]) if rows else []
+    for r in rows:
+        cols += [k for k in r if k not in cols]
+    lines = [f"# {h}" for h in header_lines] + ["\t".join(cols)]
+    lines += ["\t".join(fmt_cell(r.get(c)) for c in cols) for r in rows]
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+    return path
+
+
+def read_tsv(path: str | Path) -> list[dict]:
+    """Rows of a tab-separated table as strings ('#' lines skipped)."""
+    import csv
+
+    with open(path, encoding="utf-8") as f:
+        return list(csv.DictReader((ln for ln in f if not ln.startswith("#")), delimiter="\t"))
