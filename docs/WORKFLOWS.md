@@ -135,6 +135,13 @@ python -m eeg_label_auditing decision-flags --study dreyer=classical:R.json,ARMS
 python -m eeg_label_auditing label-sequence --units units/classical_dreyer --label dreyer2023 --out results/seq.json
 ```
 
+Exploratory temporal-structure checks (no protocol was declared for them):
+
+```bash
+python -m eeg_label_auditing neighbour-labels --units units/classical_dreyer units/classical_dreyer_mlp --cohort dreyer2023 --out results/neighbour.json
+python -m eeg_label_auditing blocked-reference --store stores/dreyer2023 --cohort dreyer2023 --out results/blocked.json
+```
+
 RA-1: LD scored with HTc against IRL with rho (Holm over 7); the frozen E1-P (Holm over 14) and S8 rows stay as
 reported. RA-2: per-study interval rules stay primary; uniform Path A or B is a sensitivity analysis. RA-3: waveform-
 flip cells (distinct intervention unit) reweighted without retraining. RA-4: clip count of A0 in E*. RA-5: edge-case
@@ -188,7 +195,7 @@ analysis outputs.
 |---|---|
 | Exact-count flips on a weak leak (cancellation check) | `refits-lowdose --module F4` and `cancellation`; parity with the archived aggregates not verified (the historical run saved no units) |
 | Thinning analyses and fold-coupling controls of the DEAP networks | not ported (exploratory) |
-| Neighbour-label and blocked-reference analyses | not ported (they rescore private units of nine directories and need the historical 2-s Lee2019 store); the label-sequence aggregate, which never had a committed producer, has a re-derived recipe (`label-sequence`; real-data parity not verified) |
+| Neighbour-label and blocked-reference analyses | `neighbour-labels` and `blocked-reference` (equal to the historical code on synthetic inputs; real-data parity not verified: the historical inputs are private units of nine directories and the historical Lee2019 store, see the store-builder row); the label-sequence aggregate, which never had a committed producer, has a re-derived recipe (`label-sequence`) |
 | DEAP decomposition and leave-one-trial-out reference (reference dependence) | not ported (GPU, exploratory) |
 | Recomputations, decision-flag extraction and ordering audit of the earlier analyses | not ported (audit tooling) |
 | Blind-spot duplicates pilot | not ported (exploratory) |
