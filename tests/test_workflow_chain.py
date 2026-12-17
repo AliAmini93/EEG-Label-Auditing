@@ -79,6 +79,11 @@ def test_ra1_sensitivity_table_and_recheck(chain, tmp_path):
     units.atomic_tsv(tmp_path / "bad.tsv", rows)
     r = run("recheck-contrasts", "--table", tmp_path / "bad.tsv", "--out", tmp_path / "c2")
     assert r.returncode == 5 and "1 mismatches" in r.stdout
+    rows[0]["m10_hi_A_minus_B"] = units.read_tsv(tmp_path / "t" / "RA1_contrasts.tsv")[0]["m10_hi_A_minus_B"]
+    rows[1]["mcnemar_p"] = "nan"                                                          # a NaN cell after the first column
+    units.atomic_tsv(tmp_path / "nan.tsv", rows)
+    r = run("recheck-contrasts", "--table", tmp_path / "nan.tsv", "--out", tmp_path / "c3")
+    assert r.returncode == 5 and "1 mismatches" in r.stdout
 
 
 def test_ra4_ra5_recovery_options(chain, tmp_path):

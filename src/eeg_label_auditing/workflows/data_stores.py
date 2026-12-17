@@ -34,7 +34,7 @@ def run_build(a) -> int:
     out = Path(a.out)
     if a.recipe == "historical" and a.cohort != "lee2019":
         raise SystemExit("--recipe historical exists for Lee2019 only")
-    parts = out / "parts"
+    parts = out / ("parts_historical" if a.recipe == "historical" else "parts")   # the two recipes never share parts
     parts.mkdir(parents=True, exist_ok=True)
     if a.cohort == "dreyer2023":
         if not a.eligible:

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import time
 from pathlib import Path
 
@@ -80,7 +81,21 @@ def run(a) -> int:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     required = tuple(f"{t}__{n}__pred" for t in PIPES for n in nets)
-    todo = [p for p in ids[si::sn] if not units.complete(units.unit_path(out, p), required, params)]
+    todo, kept_other_group = [], 0
+    for p in ids[si::sn]:
+        f = units.unit_path(out, p)
+        if f.exists():
+            diff = units.params_diff(units.unit_params(f), params, ignore=("max_group",))
+            if diff:                                    # never overwrite units written with other settings
+                raise SystemExit(f"error: {f.name} in the output folder was written with other parameters "
+                                 f"({', '.join(diff)}); use a new --out")
+            if units.complete(f, required):
+                kept_other_group += int(units.unit_params(f).get("max_group") != params["max_group"])
+                continue
+        todo.append(p)
+    if kept_other_group:                                # a resumed run with another --max-group (recorded per unit)
+        print(f"note: {kept_other_group} completed units with another max_group are kept; new units use {a.max_group} "
+              "(the group size is recorded in every unit)", file=sys.stderr)
     clock, per_unit = runtime.Clock(), []
     for pid in todo:
         t1 = time.time()

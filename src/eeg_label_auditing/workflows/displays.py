@@ -188,9 +188,12 @@ def run(a) -> int:
                 if dst.name.startswith("PLOTTED_"):
                     row.update(_plotted_checks(dst))
                 rows.append(row)
+        manu = None
         if a.manuscript_readback:
             nr = work / PK / "R24D3/NUMERICAL_READBACK.tsv"
             shutil.copyfile(nr, out / "MANUSCRIPT_NUMERICAL_READBACK.tsv")
+            st = [r.get("status", "") for r in units.read_tsv(nr)]
+            manu = {"rows": len(st), "PASS": sum(s == "PASS" for s in st), "not_PASS": sum(s != "PASS" for s in st)}
         struct = _structural(work, gen_dir, root)
         units.atomic_tsv(out / "DISPLAY_READBACK.tsv", rows,
                          (f"make-displays readback against the archive (commit {man['archive_commit']} in the manifest); "
@@ -212,11 +215,14 @@ def run(a) -> int:
                    **vers, "inputs": in_log, "inputs_equal_manifest": all(r["equal"] for r in in_log),
                    "post_generation_edits": post, "structural_checks": struct,
                    "tables_and_figure_data_byte_equal": num_ok, "figure_files_byte_equal": fig_ok,
-                   "plotted_readback_all_equal": plotted_ok, "outputs": len(rows)}
+                   "plotted_readback_all_equal": plotted_ok, "outputs": len(rows),
+                   **({"manuscript_readback": manu} if manu is not None else {})}
         units.atomic_json(out / "DISPLAY_RECEIPT.json", receipt)
         print(f"{len(rows)} outputs; tables and figure data byte-equal: {num_ok}; figure files byte-equal: {fig_ok}; "
-              f"plotted readback: {plotted_ok}; structural checks: {sum(s['result'] for s in struct)}/{len(struct)}")
+              f"plotted readback: {plotted_ok}; structural checks: {sum(s['result'] for s in struct)}/{len(struct)}"
+              + (f"; manuscript readback: {manu['PASS']}/{manu['rows']} PASS" if manu is not None else ""))
         ok = num_ok and plotted_ok and all(s["result"] for s in struct) and all(p["result_equals_declared"] for p in post)
+        ok = ok and (manu is None or (manu["rows"] > 0 and manu["not_PASS"] == 0))      # a failed manuscript check fails the run
         return 0 if ok and (fig_ok or not a.strict) else 5
     finally:
         if a.keep_work:

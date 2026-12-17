@@ -49,3 +49,18 @@ def test_interval_rules_needs_inputs(tmp_path):
     assert r.returncode != 0 and "--archive" in r.stderr
     r = run("interval-rules", "--archive", tmp_path, "--out", tmp_path / "o")
     assert r.returncode == 3 and "missing input" in r.stderr
+
+
+def test_copies_families_keyed_on_suffix_not_label():
+    """HS-Stroke copies families are recognised by their suffixes whatever the label (no double counting)."""
+    from eeg_label_auditing import interval_rules as ir
+
+    def cell(pb, pa, stored):
+        return {"interval": {"ref_minus_L0": {"p_less": pb}, "U0_minus_ref": {"p_less": pa}, "contradicted": stored}, "n": 20}
+
+    agg = {"cells": {"HR|waveform|TSLR": cell(0.4, 0.02, True), "HR|row|TSLR": cell(0.5, 0.3, False)}}
+    prim, extra = ir.families({"copies": {"hs": agg}})
+    assert sorted(prim) == ["hs:pooled", "hs:row_only", "hs:waveform_only"]
+    s = ir.analyse(prim, extra)["summary"]
+    assert s["distinct_declared_cells"] == 2                       # 4 rows (separate + pooled), 2 distinct cells
+    assert s["hsstroke_separate_vs_pooled_differ"] == ["HR|waveform|TSLR"]   # Holm 0.04 over 2 p values vs 0.08 over 4

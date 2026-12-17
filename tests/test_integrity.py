@@ -56,3 +56,9 @@ def test_compare_stores_cli(tmp_path):
     np.savez(tmp_path / "b" / stores.META, **m)
     r = run("compare-stores", "--new", tmp_path / "b", "--old", tmp_path / "a", "--out", tmp_path / "meta.json")
     assert r.returncode == 5 and not json.loads((tmp_path / "meta.json").read_text())["meta_equal"]["label"]
+    m = dict(np.load(tmp_path / "a" / stores.META))
+    m.pop("onset")                                                           # a meta field missing in one store fails
+    np.savez(tmp_path / "b" / stores.META, **m)
+    r = run("compare-stores", "--new", tmp_path / "b", "--old", tmp_path / "a", "--out", tmp_path / "field.json")
+    f = json.loads((tmp_path / "field.json").read_text())
+    assert r.returncode == 5 and f["meta_fields_in_one_store_only"] == ["onset"] and all(f["meta_equal"].values())

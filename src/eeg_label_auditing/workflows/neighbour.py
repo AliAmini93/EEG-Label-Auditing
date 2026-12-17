@@ -5,7 +5,8 @@ neighbour-labels   rescoring of existing refit units (no fitting). At dose 0.05,
                    of the same recording run sits at that lag, minus the mean score of intact trials with no flipped
                    neighbour within +/-3; and, in the unmodified refit (true labels), trials whose two lag-k neighbours
                    both share the trial's label minus trials whose two lag-k neighbours both differ (observational). Each
-                   unit directory is processed on its own (participants appear once per directory that holds them).
+                   unit directory is processed on its own; a participant with the same route and decoder in two
+                   directories is an error (it would count twice).
 blocked-reference  trial-grouped G500 reference refitted on the true labels (dose 0) with its random stratified folds
                    and with contiguous folds (fifths of every recording run in acquisition order, not class-stratified);
                    TS+LR, TS+SVM, MDM, TS+1NN; window-level accuracy; cohort random - contiguous.
@@ -99,10 +100,15 @@ def neighbour_cohort(rows: dict, cohort: str, inputs: list[str]) -> dict:
 
 def run_neighbour(a) -> int:
     rows: dict = {}
+    seen: set = set()
     for d in a.units:                                                     # each directory on its own
         files = units.unit_files([d])
         for f in files:
+            pid = units.participant_of(f)
             for k, r in neighbour_participant(units.load(f)).items():
+                if (pid, k) in seen:                                      # one participant never counts twice in a cell
+                    raise SystemExit(f"error: participant {pid} has {k[0]}|{k[1]} predictions in more than one --units directory")
+                seen.add((pid, k))
                 rows.setdefault(k, []).append(r)
     if not rows:
         raise SystemExit("no G500/W500 predictions with rec_run in the given units")

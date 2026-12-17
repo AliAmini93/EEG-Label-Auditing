@@ -131,7 +131,8 @@ def recheck(rows: list[dict], tol: float = 1e-9) -> tuple[list[dict], dict]:
                 "m8_frozen_hi_A_minus_B": r8["hi"], "mcnemar_p": p_raw}
         if complete:
             want["holm_p"] = p_holm
-        num_diff = max(abs(_num(r[k]) - v) for k, v in want.items())
+        diffs = [abs(_num(r[k]) - v) for k, v in want.items()]
+        num_diff = float("inf") if any(not math.isfinite(x) for x in diffs) else max(diffs)     # a blank or NaN cell fails
         g_cp = {}
         for s in "AB":
             lo, hi = stats.clopper_pearson(int(r[f"guard_{s}_rejections"]), n)

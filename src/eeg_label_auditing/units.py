@@ -77,6 +77,29 @@ def participant_of(path: str | Path) -> int:
     return int(Path(path).stem.split("_")[1])
 
 
+def _with_profile(old: dict, params: dict) -> dict:
+    """A record written before numerical profiles existed has no "numerics" key; those runs used the library defaults,
+    which are the "historical" profile."""
+    if isinstance(old, dict) and "numerics" in params and "numerics" not in old:
+        return {**old, "numerics": "historical"}
+    return old
+
+
+def unit_params(path: str | Path) -> dict | None:
+    """The parameter record stored in a unit file (None if the unit has none)."""
+    with np.load(path, allow_pickle=False) as z:
+        return json.loads(str(z["__meta__"])).get("params") if "__meta__" in z.files else None
+
+
+def params_diff(stored: dict | None, params: dict, ignore: tuple = ()) -> list[str]:
+    """Keys whose values differ between a stored record and the requested parameters (["<no record>"] if none)."""
+    if stored is None:
+        return ["<no parameter record>"]
+    params = json.loads(json.dumps(params, default=_jsonable))
+    old = _with_profile(stored, params)
+    return sorted(k for k in set(old) | set(params) if k not in ignore and old.get(k) != params.get(k))
+
+
 def lock_params(out_dir: str | Path, params: dict) -> None:
     """Record the parameters of the units in out_dir (RUN_PARAMS.json); refuse to add units built with other
     parameters, or to units of unknown parameters, so that a resumed run never mixes settings."""
@@ -85,7 +108,7 @@ def lock_params(out_dir: str | Path, params: dict) -> None:
     f = out / "RUN_PARAMS.json"
     params = json.loads(json.dumps(params, default=_jsonable))
     if f.exists():
-        old = json.loads(f.read_text(encoding="utf-8"))
+        old = _with_profile(json.loads(f.read_text(encoding="utf-8")), params)
         if old != params:
             diff = ", ".join(sorted(k for k in set(old) | set(params) if old.get(k) != params.get(k)))
             raise SystemExit(f"error: the output folder holds units written with other parameters ({diff}); use a new --out")

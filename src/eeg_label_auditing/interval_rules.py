@@ -4,7 +4,8 @@ Per cell, two one-sided p values test the wrong side: p_below (reference below L
 p_above (reference above U0: H1 mean(U0 - ref) < 0). The analyses used two rules, fixed per study:
 
 Path A (network studies on Lee2019 and Dreyer2023, recovery.network_final)
-    Holm over all cells of the study and both sides; a cell is contradicted if min(Holm p below, Holm p above) < 0.05.
+    Holm over the decoders of one route (and both sides) within a study subset; a cell is contradicted if
+    min(Holm p below, Holm p above) < 0.05.
 Path B (DEAP segment studies, HS-Stroke copies, low-dose studies; recovery.leaky_cell)
     no multiplicity adjustment; a cell is contradicted if min(p_below, p_above) < 0.025.
 
@@ -91,8 +92,17 @@ def segment_family(d: dict) -> dict:
     return {k: _b(c) for k, c in d["cells"].items()}
 
 
+COPIES_SUFFIXES = (":waveform_only", ":row_only", ":pooled")
+
+
+def _copies_base(family: str) -> str | None:
+    """Label of an HS-Stroke copies family (keyed on the suffixes written by copies_families, not on the label)."""
+    return next((family[: -len(s)] for s in COPIES_SUFFIXES if family.endswith(s)), None)
+
+
 def copies_families(label: str, d: dict) -> dict:
-    """HS-Stroke copies aggregate: waveform-flip cells and row-flip cells as separate families, and both pooled."""
+    """HS-Stroke copies aggregate: waveform-flip cells and row-flip cells as separate families, and both in one Holm
+    family (multiplicity sensitivity of the archived RA-2 only; the two kinds of cell are never pooled as evidence)."""
     hs = {k: _b(c) for k, c in d["cells"].items()}
     return {f"{label}:waveform_only": {k: v for k, v in hs.items() if "|waveform|" in k},
             f"{label}:row_only": {k: v for k, v in hs.items() if "|row|" in k}, f"{label}:pooled": hs}
@@ -159,15 +169,15 @@ def analyse(prim: dict, extra: dict) -> dict:
     ch = [r for r in rows if r["flag_changes_under_path_A"]]
     summary = {"label": "post-outcome sensitivity of the interval-contradiction rule; the per-study flags stay primary",
                "declared_family_entries": len(prim), "additional_family_entries": len(extra),
-               "distinct_declared_cells": len({(r["family"].split(":")[0] if "hsstroke" in r["family"] else r["family"], r["cell"])
-                                               for r in rows if r["role"] == "declared"}),
+               "distinct_declared_cells": len({(_copies_base(r["family"]) or r["family"], r["cell"]) for r in rows if r["role"] == "declared"}),
                "changed_under_path_A": [{k: r[k] for k in ("family", "role", "cell", "n", "m_two_sided", "p_below_L0", "p_above_U0",
                                                             "stored_contradicted", "path_A_holm_p", "path_A_contradicted",
                                                             "per_side_holm_p", "per_side_lt_0.05")} for r in ch],
                "changed_under_path_B": [{k: r[k] for k in ("family", "role", "cell", "stored_contradicted", "path_B_min_p_lt_0.025")}
                                         for r in rows if r["flag_changes_under_path_B"]],
-               "hsstroke_separate_vs_pooled_differ": [r["cell"] for r in rows if r["family"].endswith("hsstroke:pooled") and r["path_A_contradicted"] !=
-                                                      next(x["path_A_contradicted"] for x in rows if x["cell"] == r["cell"] and x["family"] != r["family"]
-                                                           and "hsstroke" in x["family"])],
+               "hsstroke_separate_vs_pooled_differ": [r["cell"] for r in rows if r["family"].endswith(":pooled") and _copies_base(r["family"])
+                                                      and r["path_A_contradicted"] != next(
+                                                          x["path_A_contradicted"] for x in rows if x["cell"] == r["cell"] and x["family"] != r["family"]
+                                                          and _copies_base(x["family"]) == _copies_base(r["family"]))],
                "checks": checks}
     return {"rows": rows, "summary": summary}

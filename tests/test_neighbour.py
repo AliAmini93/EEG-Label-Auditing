@@ -45,6 +45,8 @@ def test_neighbour_and_blocked_commands(tmp_path):
     out = json.loads((tmp_path / "n.json").read_text())
     assert sorted(out["cells"]) == ["G500|MDM", "G500|TSLR", "W500|MDM", "W500|TSLR"] and out["inputs"] == ["u"]
     assert all(c["n"] == 3 for c in out["cells"].values())
+    r = run("neighbour-labels", "--units", tmp_path / "u", tmp_path / "u", "--cohort", "synthetic", "--out", tmp_path / "dup.json")
+    assert r.returncode != 0 and "more than one --units directory" in r.stderr          # never counted twice
     r = run("blocked-reference", "--store", tmp_path / "store", "--cohort", "synthetic", "--workers", 3, "--out", tmp_path / "b.json")
     assert r.returncode == 0, r.stderr
     b = json.loads((tmp_path / "b.json").read_text())

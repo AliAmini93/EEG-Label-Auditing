@@ -3,7 +3,7 @@ earlier build), by tolerance tier, with counts only (no identifiers, no digests,
 
 Per window: EEG T0 bitwise equal; T1 largest |difference| <= 1e-4 (store units) and, per channel, largest |difference| /
 largest |earlier value| <= 1e-5; T2 otherwise. Covariance T0 bitwise equal; T1 relative Frobenius difference <= 1e-6;
-T2 otherwise. The meta arrays (participant, run, position, label, onset) must be equal. Pass: >= 99.9 % of windows
+T2 otherwise. Both stores must hold the same meta fields, and every meta array must be equal. Pass: >= 99.9 % of windows
 T0 or T1 in each store, and equal meta. The tiers and the pass rule are those of the earlier Dreyer2023 integrity
 rebuild. That rebuild also compared raw-file digests and duplicate-window digests; those identifying stages are not
 part of this package.
@@ -51,8 +51,10 @@ def compare(new_dir: str | Path, old_dir: str | Path, chunk: int = 2000) -> dict
     new_dir, old_dir = Path(new_dir), Path(old_dir)
     mn, mo = np.load(new_dir / stores.META, allow_pickle=False), np.load(old_dir / stores.META, allow_pickle=False)
     shared = sorted(set(mn.files) & set(mo.files))
+    only = sorted(set(mn.files) ^ set(mo.files))                    # a field present in one store only fails the meta check
     meta_equal = {k: bool(mn[k].shape == mo[k].shape and np.array_equal(mn[k], mo[k])) for k in shared}
-    out = {"meta_fields_compared": shared, "meta_equal": meta_equal, "meta_pass": bool(shared) and all(meta_equal.values()), "stores": {}}
+    out = {"meta_fields_compared": shared, "meta_fields_in_one_store_only": only, "meta_equal": meta_equal,
+           "meta_pass": bool(shared) and not only and all(meta_equal.values()), "stores": {}}
     for kind, fname in (("covs", stores.COVS), ("eeg", stores.EEG)):
         if not ((new_dir / fname).exists() and (old_dir / fname).exists()):
             out["stores"][kind] = "not present in both stores"

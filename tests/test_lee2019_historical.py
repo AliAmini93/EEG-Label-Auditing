@@ -51,6 +51,7 @@ def test_build_historical_and_label_free(tmp_path):
     r = subprocess.run([sys.executable, "-m", "eeg_label_auditing", "build-store", "--cohort", "lee2019", "--recipe", "historical",
                         "--data", raw, "--limit", "2", "--workers", "2", "--out", tmp_path / "st"], capture_output=True, text=True, env=ENV)
     assert r.returncode == 0, r.stderr
+    assert (tmp_path / "st" / "parts_historical").is_dir() and not (tmp_path / "st" / "parts").exists()   # recipes never share parts
     m = np.load(tmp_path / "st" / "c3" / "meta.npz")
     assert list(m["columns"]) == list(lh.META_FIELDS) and m["subject"].size == 800
     assert sorted(set(m["run"].tolist())) == [0, 1, 2, 3] and sorted(set(m["session"].tolist())) == [1, 2]

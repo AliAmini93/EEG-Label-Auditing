@@ -202,3 +202,51 @@ def test_m1_versus_grouped_float32_is_measured_not_assumed(name, record_property
     d = float(np.abs(g - s).max())
     record_property("max_abs_score_difference_M1_vs_M5_float32", d)
     assert np.isfinite(d)
+
+
+def test_parameter_records_before_profiles(tmp_path):
+    """A record without "numerics" (written before the profiles existed) counts as historical, never as anything else."""
+    import json
+
+    from eeg_label_auditing import units
+
+    old = {"workflow": "refits-network", "max_group": 80}
+    (tmp_path / "RUN_PARAMS.json").write_text(json.dumps(old))
+    units.lock_params(tmp_path, {**old, "numerics": "historical"})                    # resumable as historical
+    try:
+        units.lock_params(tmp_path, {**old, "numerics": "deterministic_fp32"})
+    except SystemExit as e:
+        assert "numerics" in str(e)
+    else:
+        raise AssertionError("an old folder was accepted for the deterministic profile")
+    assert units.params_diff(old, {**old, "numerics": "historical"}) == []
+    assert units.params_diff({**old, "max_group": 110}, {**old, "numerics": "historical"}, ignore=("max_group",)) == []
+    assert units.params_diff(None, old) == ["<no parameter record>"]
+
+
+def test_matched_network_refuses_units_with_other_parameters(tmp_path):
+    """matched-network stops instead of silently retraining a unit written with other settings."""
+    import json
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    import numpy as np
+    import pytest
+
+    pytest.importorskip("torch")
+    from eeg_label_auditing.workflows import synthetic
+
+    synthetic.make_store(tmp_path / "store", participants=1, trials=20)
+    (tmp_path / "out").mkdir()
+    meta = {"params": {"arms": "ld10", "nets": ["EEGNet"], "numerics": "historical"}}
+    np.savez(tmp_path / "out" / "unit_001.npz", y=np.zeros(20, np.int8), __meta__=np.array(json.dumps(meta)))
+    (tmp_path / "refits").mkdir()
+    env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src"), "PYTHONDONTWRITEBYTECODE": "1",
+           "CUDA_VISIBLE_DEVICES": ""}
+    r = subprocess.run([sys.executable, "-m", "eeg_label_auditing", "matched-network", "--store", str(tmp_path / "store"),
+                        "--refits", str(tmp_path / "refits"), "--out", str(tmp_path / "out"), "--device", "cpu"],
+                       capture_output=True, text=True, env=env)
+    assert r.returncode != 0 and "written with other parameters" in r.stderr, r.stderr
+    assert json.loads(str(np.load(tmp_path / "out" / "unit_001.npz")["__meta__"]))["params"]["arms"] == "ld10"   # untouched
