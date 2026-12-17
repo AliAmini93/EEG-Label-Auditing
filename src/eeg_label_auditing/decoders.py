@@ -80,8 +80,10 @@ def fit_predict(prep: dict, y_tr: np.ndarray, decoder: str) -> tuple[np.ndarray,
         if "xs_tr" not in prep:                    # label-free standardisation, computed once per fold
             mu, sd = prep["x_tr"].mean(axis=0), prep["x_tr"].std(axis=0) + 1e-12
             prep["xs_tr"], prep["xs_te"] = (prep["x_tr"] - mu) / sd, (prep["x_te"] - mu) / sd
+        from sklearn.exceptions import ConvergenceWarning
+
         with warnings.catch_warnings():
-            warnings.simplefilter("ignore")       # fixed 100 epochs by design; no convergence criterion
+            warnings.simplefilter("ignore", ConvergenceWarning)       # fixed 100 epochs by design; no convergence criterion
             clf = MLPClassifier(**MLP).fit(prep["xs_tr"], y_tr)
         pr = np.clip(clf.predict_proba(prep["xs_te"])[:, 1], 1e-12, 1 - 1e-12)
         score = np.log(pr) - np.log1p(-pr)

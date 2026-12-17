@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import warnings
 
 import numpy as np
 
@@ -89,7 +88,7 @@ def add_parser(sub) -> None:
 
 
 def run(a) -> int:
-    warnings.filterwarnings("ignore")
+    runtime.quiet_known_warnings()
     clock = runtime.Clock()
     if a.kind == "lowdose" and not (a.lowdose_units and a.exact_units):
         raise SystemExit("--kind lowdose needs --lowdose-units and --exact-units")

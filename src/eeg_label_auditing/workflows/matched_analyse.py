@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import warnings
 from pathlib import Path
 
 import numpy as np
@@ -419,7 +418,7 @@ def _paired(da, db) -> dict:
 
 
 def analyse(ld_source: dict | None = None, parity_gate: bool = True) -> dict:
-    warnings.filterwarnings("ignore")
+    runtime.quiet_known_warnings()
     clock = runtime.Clock()
     par = {"classical": parity_classical()}
     if parity_gate and not par["classical"]["pass"]:

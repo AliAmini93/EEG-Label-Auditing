@@ -11,6 +11,7 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXP
 import argparse  # noqa: E402
 
 from . import __version__  # noqa: E402
+from .numerics import NumericsError  # noqa: E402
 from .workflows import (data_stores, external_recipe, interval, label_free, matched_analyse,  # noqa: E402
                         matched_classical, matched_network, recovery_studies, refits, segment_copies, synthetic)
 
@@ -42,6 +43,9 @@ def main(argv=None) -> int:
     except KeyError as e:
         print(f"error: missing key or participant: {e}", file=sys.stderr)
         return 3
+    except NumericsError as e:
+        print(f"error: numerical profile or device: {e}", file=sys.stderr)
+        return 4
 
 
 if __name__ == "__main__":

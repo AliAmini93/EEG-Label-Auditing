@@ -5,9 +5,12 @@ Per Dreyer2023 participant, routes G500, W500, G2000, N2000, seed 1805 + partici
   --arms main : refits [LD1, LD2 (the stored draws; parity), IRL1..IRL10, PERM1..PERM10]
   --arms ld10 : contingency: refits [LD1..LD10] (the stored draws), 50 models
 Refit 0 and LD refits 1-10 of the analysis come from the refits-network units (layout 0.05:10,0.5:2), whose labels,
-folds and q = 0.5 refits are checked against the specification first. Grouped training makes a model's result depend
-on its position in the group, so the LD1-2 parity refits are compared with the stored LD refits before the stored
-ones are used (matched-analyse --ld-source).
+folds and q = 0.5 refits are checked against the specification first. The stored LD refits were trained in other
+groups (groups of 65 in refits-network) than the matched arms, and floating-point results can depend on the group
+shape, the kernels and the run. The LD1-2 parity refits are therefore compared with the stored LD refits before the
+stored ones are used (matched-analyse --ld-source). The archived matched arms were trained in groups of 110 for 34
+participants and of 55 for the other 49 (after an out-of-memory stop); the group size of every unit is recorded in its
+metadata. This workflow never reduces --max-group on its own.
 """
 
 from __future__ import annotations
@@ -20,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from .. import designs as sd
-from .. import runtime, units
+from .. import numerics, runtime, units
 from ..data import stores
 
 PIPES = ("G500", "W500", "G2000", "N2000")
@@ -47,8 +50,9 @@ def add_parser(sub) -> None:
     p.add_argument("--out", required=True)
     p.add_argument("--arms", choices=("main", "ld10"), default="main")
     p.add_argument("--nets", default=",".join(NETS))
-    p.add_argument("--max-group", type=int, default=110)
-    p.add_argument("--device", default="auto")
+    p.add_argument("--max-group", type=int, default=110,
+                   help="models trained as one block (110 as in the analysis; never reduced automatically)")
+    numerics.add_arguments(p)
     p.add_argument("--shard", default="0/1")
     p.add_argument("--limit", type=int, default=0)
     p.set_defaults(func=run)
@@ -64,14 +68,13 @@ def _stored(dirs, pid) -> dict:
 
 
 def run(a) -> int:
-    import torch
-
+    torch, dev, nrec = numerics.setup(a)
     from .. import networks as deep
 
-    dev = torch.device(a.device if a.device != "auto" else ("cuda" if torch.cuda.is_available() else "cpu"))
     nets = tuple(a.nets.split(","))
     params = {"arms": a.arms, "nets": list(nets), "pipelines": list(PIPES), "epochs": EPOCHS, "max_group": a.max_group,
-              "seed": "1805+participant"}
+              "seed": "1805+participant", "numerics": a.numerics}
+    layouts = {}
     ids = stores.participants(a.store)[:a.limit or None]
     si, sn = (int(v) for v in a.shard.split("/"))
     out = Path(a.out)
@@ -98,6 +101,8 @@ def run(a) -> int:
                 raise RuntimeError(f"fold/trial mismatch for {tag}")
             labels, names = layout(a.arms, y, flip_ld, irl, z_perm)
             X = torch.as_tensor(x[trial, off], device=dev)
+            lay = numerics.group_layout([(int(k), r) for k in np.unique(fold) for r in range(labels.shape[0])], a.max_group)
+            layouts.setdefault(tag, {}).setdefault(lay["sha256"], {**lay, "participants": 0})["participants"] += 1
             for name in nets:
                 r = deep.run_pipeline_readouts(name, X, fold, labels[:, trial], seed=1805 + pid, device=dev, epochs=EPOCHS,
                                       score_epochs=SCORE_EPOCHS, max_group=a.max_group)
@@ -116,5 +121,5 @@ def run(a) -> int:
         print(f"shard {a.shard}: unit {len(per_unit)}/{len(todo)} done in {per_unit[-1]:.0f}s", flush=True)
     units.atomic_json(out / f"RUN_RECEIPT_{a.arms}_shard{si}of{sn}_{int(time.time())}.json",
                       {"workflow": "matched-network", "params": params, "units": len(per_unit), "device": str(dev),
-                       "torch": torch.__version__, **clock.read()})
+                       "torch": torch.__version__, **{**nrec, "group_layouts": layouts}, **clock.read()})
     return 0

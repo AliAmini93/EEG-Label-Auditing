@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .. import copies, runtime, segment, units
+from .. import copies, numerics, runtime, segment, units
 from ..data import deap
 
 
@@ -23,7 +23,8 @@ def _deap_job(a):
 def run_deap(a) -> int:
     out = Path(a.out)
     units.lock_params(out, {"workflow": "refits-deap", "task": a.task, "decoders": a.decoders,
-                            "epochs": a.epochs if a.decoders == "networks" else None})
+                            "epochs": a.epochs if a.decoders == "networks" else None,
+                            **({"numerics": a.numerics} if a.decoders == "networks" else {})})
     ids = [p for p in deap.PARTICIPANTS[:a.limit or None] if not units.unit_path(out, p).exists()]
     clock = runtime.Clock()
     if a.decoders == "bandpower":
@@ -31,17 +32,18 @@ def run_deap(a) -> int:
             for i, _ in enumerate(pool.imap_unordered(_deap_job, [(p, a.data, a.task, str(out)) for p in ids]), 1):
                 print(f"unit {i}/{len(ids)} done", flush=True)
     else:
-        import torch
-
         if a.task != "valence":
             raise SystemExit("the network refits were run on valence only")
-        dev = torch.device(a.device if a.device != "auto" else ("cuda" if torch.cuda.is_available() else "cpu"))
+        torch, dev, nrec = numerics.setup(a)
         for i, pid in enumerate(ids, 1):
             x, y = deap.load_participant(a.data, pid, a.task)
             units.atomic_savez(units.unit_path(out, pid), **segment.network_unit(x, y, pid, dev, a.epochs))
             print(f"unit {i}/{len(ids)} done", flush=True)
+        nrec["group_layouts"] = {"max_group": segment.NET_MAX_GROUP, "note": "groups of NET_MAX_GROUP (fold, refit) models "
+                                 "per route; members padded to equal row counts with streams [1953, participant, route, start]"}
     units.atomic_json(out / f"RUN_RECEIPT_{int(time.time())}.json", {"workflow": "refits-deap", "task": a.task,
-                                                                       "decoders": a.decoders, "units": len(ids), **clock.read()})
+                                                                       "decoders": a.decoders, "units": len(ids), **clock.read(),
+                                                                       **(nrec if a.decoders == "networks" else {})})
     return 0
 
 
@@ -78,7 +80,7 @@ def add_parser(sub) -> None:
     p.add_argument("--decoders", choices=("bandpower", "networks"), default="bandpower")
     p.add_argument("--out", required=True)
     p.add_argument("--epochs", type=int, default=100)
-    p.add_argument("--device", default="auto")
+    numerics.add_arguments(p)
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--limit", type=int, default=0)
     p.set_defaults(func=run_deap)

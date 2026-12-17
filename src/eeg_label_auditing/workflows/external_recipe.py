@@ -5,6 +5,10 @@ external-recipe-run      per participant: refit 0 twice (determinism), LD refits
                          to 1-2 s after the cue; 10 shuffle splits, test size 0.2, seed 42) and pipeline B, an injected
                          positive control (five overlapping crops per epoch split as independent items). A fit that
                          raises gives no prediction for that split; the participant is then excluded from that pipeline.
+                         The reported run used the 83 eligible participants (--eligible; without it the command stops:
+                         every participant with six runs would be 86). With 10 shuffle splits of test size 0.2, 27 of 240
+                         trials of a participant can stay untested; they are counted and left out of the trial scores.
+                         The failure rule was adopted after the first failed fit and before any outcome was read.
 external-recipe-analyse  trial scores against the true label; LD (RR, pooled tau) and IRL decisions; cohort one-sided
                          tests with Holm over the two audits; reading 'discordant' / 'concordant specificity' /
                          'inconclusive (precision)' against a 1-point margin; the reading is interpretable only if B is
@@ -16,7 +20,6 @@ from __future__ import annotations
 import argparse
 import json
 import time
-import warnings
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -34,7 +37,7 @@ MARGIN = 0.010
 
 
 def participant(pid: int, run_paths: list) -> dict:
-    warnings.filterwarnings("ignore")
+    runtime.quiet_known_warnings()
     clock = runtime.Clock()
     prep = ad.prepare(run_paths)
     y, X, C, ct = prep["y"], prep["X"], prep["crops"], prep["crop_trial"]
@@ -46,9 +49,7 @@ def participant(pid: int, run_paths: list) -> dict:
     rb = [ad.fit_predict(C, labels[r][ct], sp_b) for r in range(labels.shape[0])]
     pa, fa = np.stack([p for p, _ in ra]), np.stack([f for _, f in ra])
     pb, fb = np.stack([p for p, _ in rb]), np.stack([f for _, f in rb])
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        ref = ad.cross_val_reference(X, y)
+    ref = ad.cross_val_reference(X, y)                      # known harmless warnings are filtered above
     mine = np.array([np.nan if fa[0, i] else (pa[0, i] == y[te]).mean() for i, (_, te) in enumerate(sp_a)])
     return {"y": y.astype(np.int8), "flip": flips, "A_pred": pa, "A_test": np.stack([te for _, te in sp_a]), "A_fail": fa,
             "B_pred": pb, "B_test": np.stack([te for _, te in sp_b]), "B_crop_trial": ct.astype(np.int16), "B_fail": fb,
@@ -150,8 +151,13 @@ def run_run(a) -> int:
         ids = json.loads(Path(a.eligible).read_text(encoding="utf-8"))["eligible"]
     elif a.participants:
         ids = [int(x) for x in a.participants.split(",")]
-    else:
+    elif a.all_six_run_participants:
         ids = sorted(n for n, v in files.items() if all(r in v["runs"] for r in dreyer2023.RUNS))
+        print(f"WARNING: {len(ids)} participants with six runs; the reported analysis used the 83 eligible participants "
+              "(--eligible); this is not the reported cohort", flush=True)
+    else:
+        raise SystemExit("give --eligible (the reported cohort: 83 eligible participants), --participants, or "
+                         "--all-six-run-participants (every participant with six runs: 86, not the reported cohort)")
     missing = [p for p in ids if p not in files or not all(r in files[p]["runs"] for r in dreyer2023.RUNS)]
     if missing:
         raise FileNotFoundError(f"participants without six runs under --data: {missing[:10]}")
@@ -181,8 +187,9 @@ def add_parser(sub) -> None:
     p = sub.add_parser("external-recipe-run", help="MNE CSP+LDA example as an external recipe (CPU; needs mne)", description=__doc__, formatter_class=fmt)
     p.add_argument("--data", required=True, help="Dreyer2023 'BCI Database/Signals' folder")
     p.add_argument("--eligible", default=None, help="JSON written by 'eligibility' (the reported analysis used the eligible cohort)")
-    p.add_argument("--participants", default="", help="comma list of participant numbers (default without --eligible: every "
-                                                     "participant with six runs)")
+    p.add_argument("--participants", default="", help="comma list of participant numbers")
+    p.add_argument("--all-six-run-participants", action="store_true",
+                   help="every participant with six runs (86 in Dreyer2023; NOT the reported cohort of 83 eligible participants)")
     p.add_argument("--out", required=True)
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--limit", type=int, default=0)

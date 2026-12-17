@@ -19,8 +19,31 @@ def run(*args, cwd=None):
     return subprocess.run([sys.executable, "-m", "eeg_label_auditing", *args], capture_output=True, text=True, env=ENV, cwd=cwd)
 
 
+ORIGINAL = {"synthetic-demo", "newcombe", "eligibility", "build-store", "refits-classical", "refits-lowdose", "refits-network",
+            "refits-deap", "refits-copies", "matched-classical", "matched-network", "matched-analyse", "recovery", "label-free",
+            "external-recipe-run", "external-recipe-analyse"}
+ADDED: set = set()
+
+
 def test_command_list():
-    assert len(COMMANDS) == 16
+    assert set(COMMANDS) == ORIGINAL | ADDED              # the 16 original commands are kept; ADDED lists the new ones
+
+
+def test_cuda_requested_without_cuda_stops_without_fallback(tmp_path):
+    env = {**ENV, "CUDA_VISIBLE_DEVICES": ""}
+    r = subprocess.run([sys.executable, "-m", "eeg_label_auditing", "refits-network", "--store", str(tmp_path / "s"), "--cohort",
+                        "dreyer2023", "--out", str(tmp_path / "o"), "--device", "cuda"], capture_output=True, text=True, env=env)
+    assert r.returncode == 4 and "CUDA is not available" in r.stderr and "Traceback" not in r.stderr
+
+
+def test_external_recipe_requires_an_explicit_cohort(tmp_path):
+    for i in (1, 2):
+        d = tmp_path / "DATA A" / f"A{i}"
+        d.mkdir(parents=True)
+        for r in range(1, 7):
+            (d / f"A{i}_R{r}_acquisition.gdf").write_bytes(b"")
+    r = run("external-recipe-run", "--data", str(tmp_path), "--out", str(tmp_path / "o"))
+    assert r.returncode != 0 and "--eligible" in r.stderr and "86" in r.stderr
 
 
 @pytest.mark.parametrize("cmd", COMMANDS)

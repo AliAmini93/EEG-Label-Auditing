@@ -14,7 +14,6 @@ from __future__ import annotations
 import argparse
 import json
 import time
-import warnings
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -91,7 +90,7 @@ def fit_permrf(covs, y, rec_run, pid, z_runs: np.ndarray, decoders, tags, select
 
 
 def participant(pid: int, store: str, refit_dir: str, mlp_dir: str | None, parity: bool) -> dict:
-    warnings.filterwarnings("ignore")
+    runtime.quiet_known_warnings()
     clock = runtime.Clock()
     y, rec_run, covs = stores.load_participant(store, pid)
     des = check_design(pid, y, rec_run, units.unit_path(refit_dir, pid), units.unit_path(mlp_dir, pid) if mlp_dir else None)

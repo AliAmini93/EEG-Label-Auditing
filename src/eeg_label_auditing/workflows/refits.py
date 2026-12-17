@@ -16,7 +16,6 @@ from __future__ import annotations
 import argparse
 import json
 import time
-import warnings
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -24,7 +23,7 @@ import numpy as np
 
 from .. import decoders as dec
 from .. import designs as ds
-from .. import runtime, units
+from .. import numerics, runtime, units
 from ..data import stores
 
 PIPELINES = ("G500", "W500", "G1000", "W1000", "G2000", "N2000")
@@ -41,7 +40,7 @@ def stage_ids(cohort: str, stage: str, ids: list[int]) -> list[int]:
 
 
 def classical_participant(pid, store, decoders, pipelines, with_selection, scheme, refits) -> dict:
-    warnings.filterwarnings("ignore")
+    runtime.quiet_known_warnings()
     y, rec_run, covs = stores.load_participant(store, pid)
     lr = ds.label_runs(y, rec_run, pid, scheme)
     if refits:
@@ -65,7 +64,7 @@ def classical_participant(pid, store, decoders, pipelines, with_selection, schem
 
 
 def lowdose_participant(pid, store, module) -> dict:
-    warnings.filterwarnings("ignore")
+    runtime.quiet_known_warnings()
     cfg = LOWDOSE[module]
     y, rec_run, covs = stores.load_participant(store, pid)
     flip, dose = ds.f1_flips(y.size, pid) if cfg["flips"] == "f1" else ds.f3_flips(y, pid)
@@ -138,11 +137,9 @@ def run_lowdose(a) -> int:
 
 
 def run_network(a) -> int:
-    import torch
-
+    torch, dev, nrec = numerics.setup(a)
     from .. import networks as deep
 
-    dev = torch.device(a.device if a.device != "auto" else ("cuda" if torch.cuda.is_available() else "cpu"))
     score_epochs = tuple(int(e) for e in a.score_epochs.split(","))
     if score_epochs[-1] != a.epochs:
         raise SystemExit("the last score epoch must be the final epoch")
@@ -152,9 +149,10 @@ def run_network(a) -> int:
     out = Path(a.out)
     units.lock_params(out, {"workflow": "refits-network", "cohort": a.cohort, "stage": a.stage, "models": a.models,
                             "pipelines": a.pipelines, "refits": a.refits, "epochs": a.epochs, "score_epochs": a.score_epochs,
-                            "seed_offset": a.seed_offset, "max_group": a.max_group, "trainer": a.trainer})
+                            "seed_offset": a.seed_offset, "max_group": a.max_group, "trainer": a.trainer,
+                            "numerics": a.numerics})
     todo = [p for p in ids[si::sn] if not units.unit_path(out, p).exists()]
-    clock, per_unit = runtime.Clock(), []
+    clock, per_unit, layouts = runtime.Clock(), [], {}
     for pid in todo:
         t1 = time.time()
         y, rec_run, x = stores.load_participant(a.store, pid, kind="eeg", dtype=np.float32)
@@ -169,6 +167,8 @@ def run_network(a) -> int:
             trial, off, fold = ds.folds(tag, y, rec_run, pid)
             X = torch.as_tensor(x[trial, off], device=dev)
             save[f"{tag}__trial"], save[f"{tag}__fold"] = trial.astype(np.int16), fold.astype(np.int8)
+            lay = numerics.group_layout([(int(k), r) for k in np.unique(fold) for r in range(labels.shape[0])], a.max_group)
+            layouts.setdefault(tag, {}).setdefault(lay["sha256"], {**lay, "participants": 0})["participants"] += 1
             for name in a.models.split(","):
                 key = f"{tag}__{name}"
                 if a.trainer == "final":                  # first network analysis: final-epoch output only
@@ -193,7 +193,8 @@ def run_network(a) -> int:
     units.atomic_json(out / f"RUN_RECEIPT_shard{si}of{sn}.json", {
         "workflow": "refits-network", "cohort": a.cohort, "stage": a.stage, "units": len(per_unit), "models": a.models,
         "pipelines": a.pipelines, "refits": a.refits, "epochs": a.epochs, "score_epochs": a.score_epochs,
-        "seed_offset": a.seed_offset, "max_group": a.max_group, "trainer": a.trainer, "device": str(dev), "torch": torch.__version__, **clock.read()})
+        "seed_offset": a.seed_offset, "max_group": a.max_group, "trainer": a.trainer, "device": str(dev), "torch": torch.__version__,
+        **{**nrec, "group_layouts": layouts}, **clock.read()})
     return 0
 
 
@@ -231,11 +232,11 @@ def add_parser(sub) -> None:
     p.add_argument("--epochs", type=int, default=100)
     p.add_argument("--score-epochs", default="25,50,100")
     p.add_argument("--seed-offset", type=int, default=0)
-    p.add_argument("--max-group", type=int, default=80, help="models trained as one block (results depend on the grouping)")
+    p.add_argument("--max-group", type=int, default=80, help="models trained as one block; floating-point results may differ numerically between groupings (never reduced automatically)")
     p.add_argument("--trainer", choices=("readouts", "final"), default="readouts",
                    help="readouts: per-epoch predictions and scores (all network analyses but one); final: final-epoch "
                         "output only, the trainer of the first Lee2019 network refits (seed 0, G500/W500)")
-    p.add_argument("--device", default="auto")
+    numerics.add_arguments(p)
     p.add_argument("--shard", default="0/1")
     p.add_argument("--limit", type=int, default=0)
     p.set_defaults(func=run_network)

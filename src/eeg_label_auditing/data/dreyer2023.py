@@ -47,7 +47,7 @@ def read_run(path: str | Path) -> dict:
 
     hdr = gdf.parse(path)
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
+        warnings.simplefilter("ignore", RuntimeWarning)          # MNE header notes; the reader is cross-checked below
         raw = mne.io.read_raw_gdf(path, preload=True, verbose="ERROR")
     names = list(raw.ch_names)
     missing = [c for c in CHANNELS if c not in names]

@@ -16,12 +16,11 @@ of that historical store is not part of this package (see docs/WORKFLOWS.md, uns
 from __future__ import annotations
 
 import argparse
-import warnings
 from pathlib import Path
 
 import numpy as np
 
-from .. import spd, units
+from .. import runtime, spd, units
 from ..data import stores
 
 STREAM = 1941
@@ -54,7 +53,7 @@ def _mean_ci(x) -> dict:
 
 
 def analyse(meta, covs, flips: int = 20, dose: float = 0.05) -> dict:
-    warnings.filterwarnings("ignore")
+    runtime.quiet_known_warnings()
     idf = stores.id_field(meta)
     plain, rec, changed, n_pred = [], [], 0, 0
     for pid in np.unique(meta[idf]):
