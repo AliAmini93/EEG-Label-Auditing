@@ -1,0 +1,44 @@
+{
+ "about": "Traceability specification for the two inline hand-typed manuscript tables (tab:motivation in main.tex, tab:status in supplement.tex). Every numeric claim is read from its pinned cohort-level aggregate JSON (commit 3dc69ceadaa888796a9bec6cf981c3cfe8a7bd6d) and checked against the rounded LaTeX fragment in the manuscript source. Nothing here edits the manuscript or ships aggregate values.",
+ "pin_commit": "3dc69ceadaa888796a9bec6cf981c3cfe8a7bd6d",
+ "tables": {
+  "tab:motivation": {
+   "manuscript_file": "publication/label_auditing_r23_20261209/manuscript/main.tex",
+   "label": "\\label{tab:motivation}",
+   "description": "Four illustrative cells contrasting own-label response (tau) and score gain over comparator.",
+   "checks": [
+    {"id": "MOT-01", "source": "reports/r19/aggregate/R19_A_dreyer2023.json", "path": ["all", "leaky_cells", "W500|EEGNet", "tau", "mean"], "scale": 100.0, "fmt": "{:+.1f}", "tex_fragment": "$\\tauhat=+46.8$", "note": "W500 EEGNet tau at q=0.05 (pp)"},
+    {"id": "MOT-02", "source": "reports/r19/aggregate/R19_A_dreyer2023.json", "path": ["all", "leaky_cells", "W500|Shallow", "tau", "mean"], "scale": 100.0, "fmt": "{:+.1f}", "tex_fragment": "$+55.7$\\pp", "note": "W500 ShallowConvNet tau at q=0.05 (pp)"},
+    {"id": "MOT-03", "source": "reports/r19/aggregate/R19_A_dreyer2023.json", "path": ["all", "leaky_cells", "W500|EEGNet", "leaky", "error", "mean"], "scale": 100.0, "fmt": "{:+.1f}", "tex_fragment": "$+16.8$", "note": "W500 EEGNet gain over G500 (pp)"},
+    {"id": "MOT-04", "source": "reports/r19/aggregate/R19_A_dreyer2023.json", "path": ["all", "leaky_cells", "W500|Shallow", "leaky", "error", "mean"], "scale": 100.0, "fmt": "{:+.1f}", "tex_fragment": "$+18.0$\\pp", "note": "W500 ShallowConvNet gain over G500 (pp)"},
+    {"id": "MOT-05", "source": "reports/r19/aggregate/R19_A_dreyer2023.json", "path": ["all", "leaky_cells", "N2000|EEGNet", "tau", "mean"], "scale": 100.0, "fmt": "{:+.2f}", "tex_fragment": "$\\tauhat=+1.07$", "note": "N2000 EEGNet tau at q=0.05 (pp)"},
+    {"id": "MOT-06", "source": "reports/r19/aggregate/R19_A_dreyer2023.json", "path": ["all", "leaky_cells", "N2000|Shallow", "tau", "mean"], "scale": 100.0, "fmt": "{:+.2f}", "tex_fragment": "$+0.76$\\pp", "note": "N2000 ShallowConvNet tau at q=0.05 (pp)"},
+    {"id": "MOT-07", "source": "reports/r19/aggregate/R19_A_dreyer2023.json", "path": ["all", "leaky_cells", "N2000|EEGNet", "leaky", "error", "mean"], "scale": 100.0, "fmt": "{:+.2f}", "tex_fragment": "$+0.23$ [$-0.29$, $+0.76$]", "note": "N2000 EEGNet gain mean (pp)"},
+    {"id": "MOT-08", "source": "reports/r19/aggregate/R19_A_dreyer2023.json", "path": ["all", "leaky_cells", "N2000|EEGNet", "leaky", "error", "lo"], "scale": 100.0, "fmt": "{:+.2f}", "tex_fragment": "$-0.29$", "note": "N2000 EEGNet gain 95% CI lo (pp)"},
+    {"id": "MOT-09", "source": "reports/r19/aggregate/R19_A_dreyer2023.json", "path": ["all", "leaky_cells", "N2000|EEGNet", "leaky", "error", "hi"], "scale": 100.0, "fmt": "{:+.2f}", "tex_fragment": "$+0.76$", "note": "N2000 EEGNet gain 95% CI hi (pp)"},
+    {"id": "MOT-10", "source": "reports/r19/aggregate/R19_A_dreyer2023.json", "path": ["all", "leaky_cells", "N2000|Shallow", "leaky", "error", "mean"], "scale": 100.0, "fmt": "{:+.2f}", "tex_fragment": "$+0.18$ [$-0.25$, $+0.61$]\\pp", "note": "N2000 ShallowConvNet gain mean (pp)"},
+    {"id": "MOT-11", "source": "reports/r19/aggregate/R19_A_dreyer2023.json", "path": ["all", "leaky_cells", "N2000|Shallow", "leaky", "error", "lo"], "scale": 100.0, "fmt": "{:+.2f}", "tex_fragment": "$-0.25$", "note": "N2000 ShallowConvNet gain 95% CI lo (pp)"},
+    {"id": "MOT-12", "source": "reports/r19/aggregate/R19_A_dreyer2023.json", "path": ["all", "leaky_cells", "N2000|Shallow", "leaky", "error", "hi"], "scale": 100.0, "fmt": "{:+.2f}", "tex_fragment": "$+0.61$", "note": "N2000 ShallowConvNet gain 95% CI hi (pp)"},
+    {"id": "MOT-13", "source": "reports/r19/aggregate/R19_E_labelfree_lee2019.json", "path": ["difference_recentred_minus_plain", "mean"], "scale": 100.0, "fmt": "{:+.2f}", "tex_fragment": "$+5.27$ [$+3.48$, $+7.07$]\\pp", "note": "Lee2019 label-free recentring gain mean (pp)"},
+    {"id": "MOT-14", "source": "reports/r19/aggregate/R19_E_labelfree_lee2019.json", "path": ["difference_recentred_minus_plain", "lo"], "scale": 100.0, "fmt": "{:+.2f}", "tex_fragment": "$+3.48$", "note": "Lee2019 label-free recentring gain 95% CI lo (pp)"},
+    {"id": "MOT-15", "source": "reports/r19/aggregate/R19_E_labelfree_lee2019.json", "path": ["difference_recentred_minus_plain", "hi"], "scale": 100.0, "fmt": "{:+.2f}", "tex_fragment": "$+7.07$", "note": "Lee2019 label-free recentring gain 95% CI hi (pp)"},
+    {"id": "MOT-16", "source": "reports/r19/aggregate/R19_E_labelfree_lee2019.json", "path": ["predictions_changed_by_flipping_test_labels"], "scale": 1.0, "fmt": "{:d}", "tex_fragment": "0 of 864{,}000", "note": "Predictions changed under flipped test labels"},
+    {"id": "MOT-17", "source": "reports/r19/aggregate/R19_E_labelfree_lee2019.json", "path": ["predictions_recomputed_under_flipped_test_labels"], "scale": 1.0, "fmt": "{:,d}", "tex_fragment": "864{,}000", "note": "Predictions recomputed under flipped test labels"},
+    {"id": "MOT-18", "source": "reports/r21/aggregate/R21C_E1_results.json", "agg": "g2000_k10_range", "arm": "LD", "tex_fragment": "2--5", "note": "G2000 k=10 LD false rejections across 7 decoders (out of 83)"},
+    {"id": "MOT-19", "source": "reports/r21/aggregate/R21C_E1_results.json", "agg": "g2000_k10_range", "arm": "IRL", "tex_fragment": "2--6", "note": "G2000 k=10 IRL false rejections across 7 decoders (out of 83)"}
+   ]
+  },
+  "tab:status": {
+   "manuscript_file": "publication/label_auditing_r23_20261209/manuscript/supplement.tex",
+   "label": "\\label{tab:status}",
+   "description": "Timing of each analysis relative to its protocol (16 rows; numeric entries and cohort sizes verified).",
+   "checks": [
+    {"id": "STA-01", "source": "reports/r21/aggregate/R21C_E1_results.json", "path": ["detection_table_network", "network|S|EEGNet|LD|k10", "rate"], "scale": 100.0, "fmt": "{:.0f}", "tex_fragment": "92\\,\\%", "note": "Network LD k=10 detection on S route, EEGNet (76/83)"},
+    {"id": "STA-02", "source": "reports/r21/aggregate/R21C_E1_results.json", "path": ["detection_table_network", "network|S|Shallow|LD|k10", "rate"], "scale": 100.0, "fmt": "{:.0f}", "tex_fragment": "96\\,\\%", "note": "Network LD k=10 detection on S route, ShallowConvNet (80/83)"},
+    {"id": "STA-03", "source": "reports/r18/aggregate/C1_lee2019_tests.json", "path": ["n_participants"], "scale": 1.0, "fmt": "{:d}", "tex_fragment": "Lee2019 (40)", "note": "Lee2019 confirmatory classical cohort size"},
+    {"id": "STA-04", "source": "reports/r18/aggregate/C1_dreyer2023_tests.json", "path": ["n_participants"], "scale": 1.0, "fmt": "{:d}", "tex_fragment": "Dreyer2023 (83)", "note": "Dreyer2023 confirmatory classical cohort size"},
+    {"id": "STA-05", "source": "reports/r18/aggregate/P1_pilot_v1_partition_aggregate.json", "path": ["n_participants"], "scale": 1.0, "fmt": "{:d}", "tex_fragment": "Pilot balanced flips", "note": "Pilot cohort exists (n=14)"}
+   ]
+  }
+ }
+}

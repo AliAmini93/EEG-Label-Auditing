@@ -85,6 +85,24 @@ def test_output_inside_archive_is_refused(tmp_path):
     assert r.returncode != 0 and "outside the archive" in r.stderr
 
 
+def test_inputs_dir_missing_lists_multiple_files_and_conflicts_with_archive(tmp_path):
+    r = run("make-displays", "--inputs-dir", tmp_path / "empty", "--out", tmp_path / "out")
+    assert r.returncode == 3 and "29 of 29 required files" in r.stderr and "+19 more" in r.stderr
+    r2 = run("make-displays", "--archive", tmp_path, "--inputs-dir", tmp_path, "--out", tmp_path / "out")
+    assert r2.returncode != 0 and "only one of" in r2.stderr
+    r3 = run("make-displays", "--out", tmp_path / "out")
+    assert r3.returncode != 0 and "--archive" in r3.stderr
+
+
+def test_inline_tables_spec_and_missing_sources(tmp_path):
+    cfg = json.loads((displays.HERE / "inline_tables.json").read_text(encoding="utf-8"))
+    assert set(cfg["tables"]) == {"tab:motivation", "tab:status"}
+    assert len(cfg["tables"]["tab:motivation"]["checks"]) == 19
+    assert len(cfg["tables"]["tab:status"]["checks"]) == 5
+    r = run("verify-inline-tables", "--inputs-dir", tmp_path / "empty", "--out", tmp_path / "out")
+    assert r.returncode == 3 and "missing" in r.stderr
+
+
 def test_manuscript_readback_failure_fails(tmp_path):
     """Any manuscript readback row that is not PASS (or a table without rows or status) makes the run fail."""
     f = tmp_path / "r.tsv"
@@ -124,4 +142,10 @@ def test_regeneration_from_the_archive(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     rec = json.loads((out / "DISPLAY_RECEIPT.json").read_text(encoding="utf-8"))
     assert rec["tables_and_figure_data_byte_equal"] and rec["figure_files_byte_equal"] and rec["plotted_readback_all_equal"]
+    assert rec["data_tables_ok"] and rec["figure_bytes_ok"] and rec["environment_font_ok"] and rec["environment_matplotlib_matches_pin"]
     assert all(s["result"] for s in rec["structural_checks"])
+    iout = tmp_path / "inline"
+    ri = run("verify-inline-tables", "--archive", os.environ["ELPA_ARCHIVE_ROOT"], "--out", iout)
+    assert ri.returncode == 0, ri.stdout + ri.stderr
+    irec = json.loads((iout / "INLINE_TABLES_CHECK.json").read_text(encoding="utf-8"))
+    assert irec["ok"] and irec["PASS"] == 24 and irec["FAIL"] == 0

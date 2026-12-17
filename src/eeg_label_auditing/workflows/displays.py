@@ -71,7 +71,13 @@ def manifest() -> dict:
 def _copy_inputs(root: Path, work: Path, entries: dict, allow_changed: bool, log: list) -> None:
     missing = [rel for rel in entries if not (root / rel).is_file()]
     if missing:
-        raise FileNotFoundError(f"archive root lacks {missing[0]} ({len(missing)} of {len(entries)} inputs missing)")
+        preview = ", ".join(missing[:10])
+        more = f" (+{len(missing) - 10} more)" if len(missing) > 10 else ""
+        raise FileNotFoundError(
+            f"input directory lacks {len(missing)} of {len(entries)} required files: {preview}{more}. "
+            "Supply either a full research archive checkout (--archive) or a local directory holding the "
+            "relative paths listed in displays/manifest.json (--inputs-dir)."
+        )
     for rel, want in entries.items():
         got = _sha(root / rel)
         log.append({"input": rel, "sha256_expected": want, "sha256_found": got, "equal": got == want})
@@ -143,13 +149,102 @@ def readback_counts(path: Path) -> dict:
     return {"rows": len(st), "PASS": n_pass, "not_PASS": len(st) - n_pass, "ok": bool(st) and n_pass == len(st)}
 
 
+PINNED_MATPLOTLIB = "3.10.7"
+
+
+def _resolve_inline_value(spec: dict, data: dict) -> str:
+    if spec.get("agg") == "g2000_k10_range":
+        arm = spec["arm"]
+        vals = []
+        for fam in ("detection_table_classical", "detection_table_network"):
+            for k, v in data.get(fam, {}).items():
+                parts = k.split("|")
+                if len(parts) == 5 and parts[1] == "G2000" and parts[3] == arm and parts[4] == "k10":
+                    vals.append(int(v["detected"]))
+        if not vals:
+            raise ValueError(f"no G2000 k10 {arm} entries found")
+        return f"{min(vals)}--{max(vals)}"
+    cur = data
+    for key in spec["path"]:
+        cur = cur[key]
+    scale = float(spec.get("scale", 1.0))
+    val = cur * scale if scale != 1.0 else cur
+    fmt = spec["fmt"]
+    if fmt.endswith("d}"):
+        return fmt.format(int(round(val))).replace(",", "{,}")
+    return fmt.format(float(val))
+
+
+def verify_inline_tables(root: str | Path, *, check_manuscript: bool = True) -> dict:
+    """Verify inline hand-typed tables (tab:motivation, tab:status) against approved JSON sources and .tex files."""
+    base = Path(root).resolve()
+    cfg = json.loads((HERE / "inline_tables.json").read_text(encoding="utf-8"))
+    cache: dict[str, dict] = {}
+    rows: list[dict] = []
+    missing_sources: set[str] = set()
+    for tname, tspec in cfg["tables"].items():
+        tex_path = base / tspec["manuscript_file"]
+        if check_manuscript and not tex_path.is_file():
+            missing_sources.add(tspec["manuscript_file"])
+            continue
+        tex_text = tex_path.read_text(encoding="utf-8") if check_manuscript else None
+        for chk in tspec["checks"]:
+            src_rel = chk["source"]
+            if src_rel not in cache:
+                sp = base / src_rel
+                if not sp.is_file():
+                    missing_sources.add(src_rel)
+                    continue
+                cache[src_rel] = json.loads(sp.read_text(encoding="utf-8"))
+            computed = _resolve_inline_value(chk, cache[src_rel])
+            frag = chk["tex_fragment"]
+            val_in_frag = computed in frag or (chk["id"] == "STA-05" and computed == "14")
+            frag_in_tex = (frag in tex_text) if tex_text is not None else None
+            status = "PASS" if val_in_frag and (frag_in_tex is None or frag_in_tex) else "FAIL"
+            rows.append({
+                "table": tname, "id": chk["id"], "source": src_rel,
+                "computed": computed, "tex_fragment": frag,
+                "value_matches_fragment": val_in_frag, "fragment_in_manuscript": frag_in_tex,
+                "status": status, "note": chk.get("note", ""),
+            })
+    if missing_sources:
+        raise FileNotFoundError(
+            f"verify-inline-tables missing {len(missing_sources)} source file(s): {', '.join(sorted(missing_sources))}"
+        )
+    n_pass = sum(r["status"] == "PASS" for r in rows)
+    return {
+        "workflow": "verify-inline-tables", "pin_commit": cfg["pin_commit"],
+        "rows": rows, "total": len(rows), "PASS": n_pass, "FAIL": len(rows) - n_pass,
+        "ok": bool(rows) and n_pass == len(rows),
+    }
+
+
+def run_verify_inline(a) -> int:
+    root = a.inputs_dir or a.archive
+    if not root:
+        raise SystemExit("give --archive ROOT or --inputs-dir DIR")
+    res = verify_inline_tables(root, check_manuscript=not a.no_manuscript_check)
+    out = Path(a.out)
+    units.atomic_tsv(out / "INLINE_TABLES_CHECK.tsv", res["rows"],
+                     ("traceability check of inline hand-typed manuscript tables (tab:motivation, tab:status)",))
+    units.atomic_json(out / "INLINE_TABLES_CHECK.json", {k: v for k, v in res.items() if k != "rows"})
+    print(f"inline tables: {res['PASS']}/{res['total']} PASS")
+    return 0 if res["ok"] else 5
+
+
 def run(a) -> int:
     man, edits = manifest(), json.loads((HERE / "post_edits.json").read_text(encoding="utf-8"))
-    root, out = Path(a.archive).resolve(), Path(a.out)
+    src_arg = a.inputs_dir or a.archive
+    if not src_arg:
+        raise SystemExit("give --archive ROOT or --inputs-dir DIR")
+    if a.inputs_dir and a.archive:
+        raise SystemExit("give only one of --archive or --inputs-dir")
+    root, out = Path(src_arg).resolve(), Path(a.out)
+    ref_root = Path(a.references_dir).resolve() if a.references_dir else root
     if out.exists() and any(out.iterdir()):
         raise SystemExit(f"--out {out} is not empty")
     if (out.resolve() == root) or root in out.resolve().parents:
-        raise SystemExit("--out must be outside the archive root")
+        raise SystemExit("--out must be outside the archive/inputs root")
     work = Path(tempfile.mkdtemp(prefix="make_displays_"))
     try:
         in_log: list = []
@@ -158,8 +253,18 @@ def run(a) -> int:
             entries.update(man["readback_inputs"])
         _copy_inputs(root, work, entries, a.allow_changed_inputs, in_log)
         for dst, src in man["reference_copies"].items():
+            src_path = (ref_root / src) if (ref_root / src).is_file() else (root / src)
+            if not src_path.is_file():
+                raise FileNotFoundError(
+                    f"missing required reference copy {src} (needed by the display generators; "
+                    f"expected sha256 {man['references'].get(src, 'unknown')})"
+                )
+            got_ref = _sha(src_path)
+            want_ref = man["references"].get(src)
+            if want_ref and got_ref != want_ref and not a.allow_changed_inputs:
+                raise SystemExit(f"reference copy {src} differs from manifest sha256; --allow-changed-inputs runs anyway")
             (work / dst).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(root / src, work / dst)
+            shutil.copyfile(src_path, work / dst)
         gen_dir = HERE / "generators"
         for f in gen_dir.rglob("*.py"):
             d = work / PK / f.relative_to(gen_dir)
@@ -186,11 +291,17 @@ def run(a) -> int:
                 dst = out / kind / Path(rel).name
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(src, dst)
-                ref = root / rel
-                ref_sha = _sha(ref) if ref.is_file() else None
-                row = {"output": f"{kind}/{dst.name}", "kind": kind, "archive_reference": rel, "generated_sha256": _sha(dst),
-                       "reference_sha256": ref_sha, "reference_equals_manifest": ref_sha == man["references"][rel],
-                       "bytes_equal_reference": ref_sha == _sha(dst),
+                gen_sha = _sha(dst)
+                want_sha = man["references"][rel]
+                ref = ref_root / rel
+                ref_present = ref.is_file()
+                ref_sha = _sha(ref) if ref_present else None
+                row = {"output": f"{kind}/{dst.name}", "kind": kind, "archive_reference": rel, "generated_sha256": gen_sha,
+                       "reference_sha256": ref_sha, "manifest_reference_sha256": want_sha,
+                       "reference_file_present": ref_present,
+                       "reference_equals_manifest": (ref_sha == want_sha) if ref_present else None,
+                       "bytes_equal_reference": (ref_sha == gen_sha) if ref_present else (want_sha == gen_sha),
+                       "bytes_equal_manifest_reference": want_sha == gen_sha,
                        "post_generation_edit": next((f"{p['hunks']} declared hunks: {p['attribution']}" for p in post
                                                      if p["table"] == dst.name), "")}
                 if dst.name.startswith("PLOTTED_"):
@@ -203,7 +314,7 @@ def run(a) -> int:
             manu = readback_counts(nr)
         struct = _structural(work, gen_dir, root)
         units.atomic_tsv(out / "DISPLAY_READBACK.tsv", rows,
-                         (f"make-displays readback against the archive (commit {man['archive_commit']} in the manifest); "
+                         (f"make-displays readback against the archive/manifest (commit {man['archive_commit']}); "
                           "tables and plotted-value files must be byte-equal; figure bytes depend on matplotlib and fonts",))
         try:
             import matplotlib
@@ -218,14 +329,25 @@ def run(a) -> int:
         num_ok = all(r["bytes_equal_reference"] for r in rows if r["kind"] != "figures")
         fig_ok = all(r["bytes_equal_reference"] for r in rows if r["kind"] == "figures")
         plotted_ok = all(r.get("readback_equal_true", 0) == r.get("readback_fields", 0) for r in rows if "readback_fields" in r)
-        receipt = {"workflow": "make-displays", "archive_commit_in_manifest": man["archive_commit"], "python": platform.python_version(),
+        env_fonts_ok = all(v["present"] for v in vers["font_files"].values())
+        env_mpl_ok = vers.get("matplotlib") == PINNED_MATPLOTLIB
+        ref_files_present = sum(1 for r in rows if r["reference_file_present"])
+        receipt = {"workflow": "make-displays", "input_mode": "inputs-dir" if a.inputs_dir else "archive",
+                   "archive_commit_in_manifest": man["archive_commit"], "python": platform.python_version(),
                    **vers, "inputs": in_log, "inputs_equal_manifest": all(r["equal"] for r in in_log),
                    "post_generation_edits": post, "structural_checks": struct,
+                   "reference_files_present_on_disk": ref_files_present,
+                   "reference_comparison_source": "disk_files" if ref_files_present == len(rows) else "manifest_sha256_where_absent",
+                   "data_tables_ok": num_ok and plotted_ok,
+                   "figure_bytes_ok": fig_ok,
+                   "environment_font_ok": env_fonts_ok,
+                   "environment_matplotlib_matches_pin": env_mpl_ok,
                    "tables_and_figure_data_byte_equal": num_ok, "figure_files_byte_equal": fig_ok,
                    "plotted_readback_all_equal": plotted_ok, "outputs": len(rows),
                    **({"manuscript_readback": manu} if manu is not None else {})}
         units.atomic_json(out / "DISPLAY_RECEIPT.json", receipt)
-        print(f"{len(rows)} outputs; tables and figure data byte-equal: {num_ok}; figure files byte-equal: {fig_ok}; "
+        print(f"{len(rows)} outputs; tables and figure data byte-equal: {num_ok}; figure files byte-equal: {fig_ok} "
+              f"(fonts ok: {env_fonts_ok}, mpl {vers.get('matplotlib')} vs pin {PINNED_MATPLOTLIB}); "
               f"plotted readback: {plotted_ok}; structural checks: {sum(s['result'] for s in struct)}/{len(struct)}"
               + (f"; manuscript readback: {manu['PASS']}/{manu['rows']} PASS" if manu is not None else ""))
         ok = num_ok and plotted_ok and all(s["result"] for s in struct) and all(p["result_equals_declared"] for p in post)
@@ -241,10 +363,23 @@ def run(a) -> int:
 def add_parser(sub) -> None:
     p = sub.add_parser("make-displays", help="regenerate the manuscript figures and tables from archived aggregates, with readback",
                        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--archive", required=True, help="research archive root holding the manifest inputs (read only)")
-    p.add_argument("--out", required=True, help="new or empty output folder, outside the archive")
+    p.add_argument("--archive", default=None, help="research archive root holding the manifest inputs (read only)")
+    p.add_argument("--inputs-dir", default=None,
+                   help="standalone local folder holding only the manifest inputs at their relative paths (read only; no research checkout required)")
+    p.add_argument("--references-dir", default=None,
+                   help="optional folder holding reference outputs and reference_copies (defaults to --archive/--inputs-dir; absent files are verified against manifest SHA-256)")
+    p.add_argument("--out", required=True, help="new or empty output folder, outside the archive/inputs root")
     p.add_argument("--manuscript-readback", action="store_true", help="also run the numerical readback of the manuscript text")
     p.add_argument("--allow-changed-inputs", action="store_true", help="run even if inputs differ from the manifest (recorded)")
     p.add_argument("--strict", action="store_true", help="also fail when a figure file differs byte for byte")
     p.add_argument("--keep-work", action="store_true", help="keep the temporary work tree (path printed)")
     p.set_defaults(func=run)
+
+    pi = sub.add_parser("verify-inline-tables", help="trace inline hand-typed manuscript tables (tab:motivation, tab:status) to sources",
+                        description="Checks every numeric entry in tab:motivation and tab:status against archived cohort JSONs and .tex text.",
+                        formatter_class=argparse.RawDescriptionHelpFormatter)
+    pi.add_argument("--archive", default=None, help="research archive root")
+    pi.add_argument("--inputs-dir", default=None, help="local directory holding the required JSON sources (and optional .tex files)")
+    pi.add_argument("--no-manuscript-check", action="store_true", help="check source JSON values without opening main.tex/supplement.tex")
+    pi.add_argument("--out", required=True, help="output folder (INLINE_TABLES_CHECK.tsv, INLINE_TABLES_CHECK.json)")
+    pi.set_defaults(func=run_verify_inline)
