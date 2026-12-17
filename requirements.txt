@@ -6,5 +6,7 @@ scikit-learn==1.6.1
 torch==2.9.1
 # optional: dataset readers (GDF) and the external-recipe workflow
 mne==1.11.0
+# optional: make-displays (figures also need the GNU FreeFont TrueType files named in the archived figure style)
+matplotlib==3.10.7
 # tests
 pytest==9.1.1

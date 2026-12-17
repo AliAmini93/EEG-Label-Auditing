@@ -14,6 +14,7 @@ Licensing is pending: no licence has been chosen and no licence grant is made or
 | PyTorch | 2.9.1 | BSD-3-Clause (BSD-style) | networks (optional) |
 | MNE-Python | 1.11.0 | BSD-3-Clause | GDF reading, CSP for the external recipe (optional) |
 | pytest | 9.1.1 | MIT | tests |
+| matplotlib | 3.10.7 | matplotlib licence (PSF-based) | figures of `make-displays` (optional) |
 
 The external-recipe workflow re-states, step by step, the MNE-Python example `decoding_csp_eeg.py` (MNE-Python
 v1.11.0, BSD-3-Clause, copyright the MNE-Python contributors). The example file is not copied here; comments of the
@@ -21,6 +22,10 @@ form `Lnn` point to its lines. Users of that workflow should observe the MNE-Pyt
 
 The convolutional networks follow the published EEGNet-8,2 (Lawhern et al., 2018) and ShallowConvNet (Schirrmeister
 et al., 2017) architectures, re-implemented for grouped training; no code of the original implementations is included.
+
+The figures of `make-displays` use the GNU FreeFont TrueType files (FreeSans) already installed on the system; no font
+file is included (GNU FreeFont: GPL-3.0-or-later with a font exception). The generators under
+`src/eeg_label_auditing/displays/generators/` are the authors' own archived scripts (VENDOR.json).
 
 ## Methods
 

@@ -1,0 +1,35 @@
+# Packaging metadata only. Nothing has been built or installed from this file: the package is run from the checkout
+# with PYTHONPATH=src (README.md). Versions in requirements.txt are the tested ones, not minimum requirements.
+# No licence is declared: licensing is pending (README.md, NOTICE.md).
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "eeg-label-auditing"
+version = "0.1.0.dev0"
+description = "Own-label refit audits of EEG decoding pipelines (private, pre-publication)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["numpy", "scipy", "scikit-learn"]
+classifiers = ["Private :: Do Not Upload"]
+
+[project.optional-dependencies]
+networks = ["torch"]
+readers = ["mne"]
+displays = ["matplotlib"]
+tests = ["pytest"]
+
+[project.scripts]
+eeg-label-auditing = "eeg_label_auditing.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+# the vendored display generators and their manifests are data read by make-displays, not modules of the package
+eeg_label_auditing = ["displays/*.json", "displays/generators/*/scripts/*.py"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

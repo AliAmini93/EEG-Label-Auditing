@@ -14,9 +14,10 @@ licence yet (see [Licensing](#licensing)).
 | Part | Content |
 |---|---|
 | `src/eeg_label_auditing/` | library: designs (folds, flips, seeded streams), scoring, recovery estimators (E\*, MIX, L0/U0), matched-refit decisions (LD, IRL, PERM-F, PERM-RF, HTc), Newcombe paired intervals, classical decoders, grouped EEGNet-8,2 / ShallowConvNet, dataset readers and window stores |
-| `src/eeg_label_auditing/workflows/` | 16 command-line workflows (`python -m eeg_label_auditing --help`) |
-| `configs/analysis_runs.json` | parameters of the analysis runs reported in the manuscript, per analysis |
-| `docs/` | [WORKFLOWS.md](docs/WORKFLOWS.md) (command order per analysis, glossary, unsupported parts), [UNIT_LAYOUT.md](docs/UNIT_LAYOUT.md), [DATA_ACCESS.md](docs/DATA_ACCESS.md) |
+| `src/eeg_label_auditing/workflows/` | 27 command-line workflows (`python -m eeg_label_auditing --help`): data and stores, refits, analyses, post-outcome sensitivity analyses, numerical diagnostics, regeneration of the manuscript's figures and tables |
+| `src/eeg_label_auditing/displays/` | the archived figure and table generators of the manuscript (vendored with their provenance, `VENDOR.json`), the SHA-256 manifest of their cohort-level inputs and the declared post-generation table edits |
+| `configs/analysis_runs.json` | parameters of the analysis runs reported in the manuscript, per analysis (network runs: `numerics: historical`) |
+| `docs/` | [WORKFLOWS.md](docs/WORKFLOWS.md) (command order per analysis, glossary, unsupported parts), [SPECIFICATIONS.md](docs/SPECIFICATIONS.md) (declared specifications the analyses depend on), [NUMERICS.md](docs/NUMERICS.md) (numerical profiles of network training), [UNIT_LAYOUT.md](docs/UNIT_LAYOUT.md), [DATA_ACCESS.md](docs/DATA_ACCESS.md) |
 | `tests/` | unit tests, command-line tests, synthetic end-to-end tests, published worked examples and regression pins against a cohort-level fixture (CPU) |
 | `PROVENANCE.md` | where the code comes from and how it was checked against the original analysis code |
 | `NOTICE.md` | third-party software and datasets |
@@ -28,8 +29,9 @@ PROVENANCE.md).
 ## Requirements
 
 Python 3.11 with the packages in `requirements.txt` (tested versions). PyTorch is needed only for the network
-workflows. MNE-Python is needed only for the Dreyer2023 GDF reader and the external-recipe workflow. Nothing needs to
-be installed from this repository: run it from the checkout with `PYTHONPATH=src`.
+workflows, MNE-Python only for the Dreyer2023 GDF reader and the external-recipe workflow, and matplotlib only for
+`make-displays`. Nothing needs to be installed from this repository: run it from the checkout with
+`PYTHONPATH=src`. `pyproject.toml` records the package metadata; no build or installation from it has been tested.
 
 ```bash
 cd EEG-Label-Auditing
@@ -58,10 +60,27 @@ reproduce the study (PROVENANCE.md).
 The reported results come from the workflows in [docs/WORKFLOWS.md](docs/WORKFLOWS.md), run on the datasets in
 [docs/DATA_ACCESS.md](docs/DATA_ACCESS.md) with the parameters in `configs/analysis_runs.json`.
 
-Network predictions depend on the device, the library versions and the grouping of models into training blocks.
-Re-running the network workflows therefore reproduces the protocol, but not necessarily bit-identical predictions.
+Network predictions depend on the device, the library versions, the numerical profile and the grouping of models
+into training blocks. Re-running the network workflows therefore reproduces the protocol, but not necessarily
+bit-identical predictions. `--numerics historical` reproduces the library defaults of the archived runs (which were
+not deterministic); `deterministic_fp32` is the proposed default for new training, pending the owners' decision
+(docs/NUMERICS.md).
 From the same prediction units, the analysis workflows reproduced the original aggregates: exactly for the
 matched-refit and external-recipe analyses, and to within 1e-9 for the recovery analyses (PROVENANCE.md).
+
+## Figures and tables of the manuscript
+
+`make-displays --archive <research archive> --out <folder>` regenerates the six figures and the main and
+supplementary tables of the manuscript from the archived cohort-level aggregates. It reads only the files listed in
+`src/eeg_label_auditing/displays/manifest.json` and checks their SHA-256. Every output is read back against its archived copy:
+tables and plotted data exactly, figures byte for byte. Tables typed by hand in the manuscript source are not
+generated. The research archive itself is private.
+
+## Post-outcome sensitivity analyses
+
+The analyses RA-1 to RA-7, the cross-variant decision-flag count and the label-sequence recipe were defined after the
+outcomes were known. They are options and separate commands; the defaults of every command reproduce the reported
+analyses (docs/WORKFLOWS.md, sections 8 and 10).
 
 ## Paired intervals
 
@@ -74,6 +93,8 @@ intervals and changes no classification (`tests/test_paired_contrasts.py`).
 ## Limitations
 
 * Some reported analyses are not supported here (listed in [docs/WORKFLOWS.md](docs/WORKFLOWS.md#unsupported-parts)).
+* Several sensitivity commands (RA-3 to RA-6, the ARMS_C side of the decision-flag count) were tested on synthetic
+  units only; their real-data inputs are participant-level units that are not part of this package.
 * The checks against the original analysis code were made by the authors with AI assistance. They are not an
   independent reproduction, and no independent code review has taken place.
 * The fitting stages (decoder and network training) were not re-run on real data for this package (PROVENANCE.md).

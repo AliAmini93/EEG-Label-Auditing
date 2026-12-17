@@ -63,3 +63,52 @@ grouped network in `tests/test_network_invariance.py` (they differ only in label
 at all) differed by up to 2.5e-5 (EEGNet) and 6.7e-4 (ShallowConvNet) in score; with one thread the difference was 0.
 That test compares members of one group; it does not compare a grouped fit with a one-at-a-time fit (`M = 1`). The
 float64 comparison of grouped and one-at-a-time fits is `tests/test_numerics.py`.
+
+## Additions on the R24D-4 synchronisation branch
+
+The research evidence pin of these additions is commit `3dc69ceadaa888796a9bec6cf981c3cfe8a7bd6d`. The port receipts are
+kept with the private research record (R24D4). All checks below were made with AI assistance in the same workflow
+that wrote the code. They are not independent, and no human code review has taken place.
+
+Derivations:
+
+* **vendored** (archived generators of the manuscript's figures and tables; 14 scripts):
+  `src/eeg_label_auditing/displays/generators/`. `VENDOR.json` records for each file its archive path and commit, its
+  git blob, the SHA-256 of the vendored copy and the changes. Changes: git calls replaced by a recorded constant or a
+  vendored reference file, and the interpreter path in usage text neutralised. Post-generation table edits made by
+  hand in the archive are declared with their attribution in `displays/post_edits.json`.
+* **re-implemented from the archived analysis scripts, then checked against their aggregates**:
+  * RA-1: `contrasts.py`, `contrast-table`, `recheck-contrasts`;
+  * RA-2: `interval_rules.py`, `interval-rules`;
+  * RA-3 to RA-7: `ra.py`, `waveform-weighting`, `recovery --a0-clip/--census`,
+    `matched-analyse --sensitivity`, `compare-verdicts`, `estar-inventory`;
+  * the cross-variant decision flags: `decision-flags`.
+* **ported verbatim**: the execution-noise share (`numerics_probe.noise_share`) of the R24D-1 v2 aggregate analysis.
+* **new**: numerical profiles and device choice (`numerics.py`); `numerics-probe` and `numerics-compare`;
+  `make-displays`; input validation and exit codes.
+* **re-derived, original producer not preserved**: `label-sequence` (the sequence-structure aggregate of the earlier
+  label analysis had no committed producer). Its recipe follows the keys and the stated description of that aggregate;
+  its parity with the aggregate on real labels has not been verified.
+
+| Check (private environment; archived cohort-level aggregates only) | Result |
+|---|---|
+| `make-displays` against the archive at the pin, fresh font cache | 41 of 41 outputs byte-identical (18 figure files, 16 tables, 7 plotted-data files); structural checks 5 of 5; numerical readback of the manuscript 53 of 53 |
+| RA-1 `recheck-contrasts` on the archived contrast table | 21 rows, 0 mismatches, largest difference 0 |
+| RA-2 `interval-rules` on the archived aggregates | 68 of 68 cells equal to the archived sensitivity table |
+| RA-7 `estar-inventory` on the archived inventory | 64 rows (58 distinct + 6 nested) identical; summary keys equal |
+| `decision-flags` on the archived E2 aggregate and the 10 historical R aggregates | 9 changed decisions (7 met → not met, 2 not met → met) of 128, equal to the stored counts |
+
+Tested on synthetic units only: RA-3, RA-4, RA-5, RA-6, the ARMS_C side of `decision-flags`, `label-sequence` and
+`numerics-compare`. Their real-data inputs are participant-level units, which this package does not include and these
+checks did not read.
+
+Numerical profiles: `historical` reproduces the library defaults of the archived network refits. The proposed default
+for new training is `deterministic_fp32`, pending the owners' decision. On synthetic data on one machine (RTX 5090,
+torch 2.9.1+cu128, cuDNN 91002), `numerics-probe` found:
+
+* `deterministic_fp32`: bit-identical target slots and repeats on CPU and CUDA;
+* `historical` on CUDA: repeats of ShallowConvNet that were not bit-identical.
+
+This shows nothing about other devices, drivers, library versions or group sizes (docs/NUMERICS.md). Archived
+network jobs were not run under a deterministic profile.
+

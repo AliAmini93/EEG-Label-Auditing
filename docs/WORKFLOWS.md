@@ -6,9 +6,14 @@ see UNIT_LAYOUT.md) and cohort-level JSON aggregates. No command prints particip
 created as needed. In the JSON aggregates an undefined statistic is written as `NaN` (Python `json`), which strict
 JSON parsers reject.
 
-The analysis commands (`matched-analyse`, `recovery`, `external-recipe-analyse`, `newcombe`) are deterministic given
-their input units. The refit commands fit decoders; classical refits are deterministic on a given library stack,
-network refits depend on device, library versions and the grouping of models into training blocks (`--max-group`).
+The analysis commands (`matched-analyse`, `recovery`, `external-recipe-analyse`, `newcombe` and the sensitivity
+commands) are deterministic given their input units. The refit commands fit decoders; classical refits are
+deterministic on a given library stack. Network refits take `--numerics` and `--device` (docs/NUMERICS.md):
+`historical` reproduces the library defaults of the archived refits, which allowed non-deterministic GPU algorithms,
+so their predictions can differ between runs; `deterministic_fp32` is the proposed default for new training (owner
+decision pending). Every command below that reproduces an archived network run names `--numerics historical`.
+Outputs can also depend on the device, the library versions and the grouping of models into training blocks
+(`--max-group`; never reduced silently).
 
 ## 1. Data and window stores
 
@@ -46,9 +51,9 @@ python -m eeg_label_auditing recovery --kind lowdose --units units/classical_dre
 
 ```bash
 python -m eeg_label_auditing build-store ...            # the EEG windows are written with the covariances
-python -m eeg_label_auditing refits-network --store stores/dreyer2023 --cohort dreyer2023 --pipelines G500,W500 --out units/net_dreyer_s0
-python -m eeg_label_auditing refits-network --store stores/dreyer2023 --cohort dreyer2023 --pipelines G2000,N2000 --out units/net_dreyer_s0_x
-python -m eeg_label_auditing refits-network --store stores/dreyer2023 --cohort dreyer2023 --seed-offset 1000 --out units/net_dreyer_s1000
+python -m eeg_label_auditing refits-network --store stores/dreyer2023 --cohort dreyer2023 --pipelines G500,W500 --numerics historical --out units/net_dreyer_s0
+python -m eeg_label_auditing refits-network --store stores/dreyer2023 --cohort dreyer2023 --pipelines G2000,N2000 --numerics historical --out units/net_dreyer_s0_x
+python -m eeg_label_auditing refits-network --store stores/dreyer2023 --cohort dreyer2023 --seed-offset 1000 --numerics historical --out units/net_dreyer_s1000
 python -m eeg_label_auditing recovery --kind network --units units/net_dreyer_s0 units/net_dreyer_s0_x --out results/network_dreyer.json
 ```
 
@@ -64,8 +69,8 @@ Run section 6's `refits-copies` first: `matched-analyse --copies` reads its unit
 python -m eeg_label_auditing matched-classical --store stores/dreyer2023 --refits units/classical_dreyer \
     --refits-mlp units/classical_dreyer_mlp --out units/matched_classical
 python -m eeg_label_auditing matched-network --store stores/dreyer2023 --refits units/net_dreyer_s0 units/net_dreyer_s0_x \
-    --out units/matched_network
-python -m eeg_label_auditing matched-network ... --arms ld10 --out units/matched_network_ld10      # LD contingency
+    --numerics historical --out units/matched_network
+python -m eeg_label_auditing matched-network ... --arms ld10 --numerics historical --out units/matched_network_ld10   # LD contingency
 python -m eeg_label_auditing matched-analyse --refits units/classical_dreyer --refits-mlp units/classical_dreyer_mlp \
     --matched units/matched_classical --network-refits units/net_dreyer_s0 units/net_dreyer_s0_x \
     --matched-network units/matched_network --matched-network-ld10 units/matched_network_ld10 \
@@ -88,7 +93,7 @@ no S4 key. The glossary below explains the codes.
 ```bash
 python -m eeg_label_auditing refits-deap --data "<DEAP>/data_preprocessed_python" --task valence --decoders bandpower --out units/deap_valence
 python -m eeg_label_auditing refits-deap --data "<DEAP>/data_preprocessed_python" --task arousal --decoders bandpower --out units/deap_arousal
-python -m eeg_label_auditing refits-deap --data "<DEAP>/data_preprocessed_python" --task valence --decoders networks --out units/deap_networks
+python -m eeg_label_auditing refits-deap --data "<DEAP>/data_preprocessed_python" --task valence --decoders networks --numerics historical --out units/deap_networks
 python -m eeg_label_auditing recovery --kind segment --units units/deap_valence --q 0.05 --out results/deap_valence.json
 python -m eeg_label_auditing recovery --kind segment --units units/deap_networks --q 0.10 --out results/deap_networks.json
 python -m eeg_label_auditing refits-copies --store "<prepared HS-Stroke store>" --out units/copies
@@ -104,6 +109,51 @@ python -m eeg_label_auditing label-free --store "<whole-trial covariance store>"
 python -m eeg_label_auditing newcombe 5 9 36 33              # both, A only, B only, neither; method 10
 python -m eeg_label_auditing newcombe 5 9 36 33 --method 8   # legacy
 ```
+
+## 8. Post-outcome sensitivity analyses (defaults leave every reported output unchanged)
+
+```bash
+python -m eeg_label_auditing matched-analyse ... --sensitivity ra1 census parity-strata --out results/matched_ra.json
+python -m eeg_label_auditing contrast-table --analysis results/matched_ra.json --out results/ra1         # RA-1
+python -m eeg_label_auditing recheck-contrasts --table results/ra1/RA1_contrasts.tsv --out results/ra1_check
+python -m eeg_label_auditing interval-rules --archive <archive root> --out results/ra2                   # RA-2
+python -m eeg_label_auditing waveform-weighting --units units/copies --check-flip-stream --out results/ra3  # RA-3
+python -m eeg_label_auditing recovery --kind classical --units ... --a0-clip n0 --out results/classical_n0.json
+python -m eeg_label_auditing compare-verdicts --base results/classical_dreyer.json --alternative results/classical_n0.json --out results/ra4
+python -m eeg_label_auditing recovery --kind classical --units ... --census results/ra5_census.tsv --out results/x.json  # RA-5
+python -m eeg_label_auditing estar-inventory --inventory <displays>/figure_data/PLOTTED_figS_estar_inventory.tsv \
+    --archive <archive root> --out results/ra7                                                         # RA-7
+python -m eeg_label_auditing decision-flags --study dreyer=classical:R.json,ARMS_C.json ... --out results/e2   # 9 of 128
+python -m eeg_label_auditing label-sequence --units units/classical_dreyer --label dreyer2023 --out results/seq.json
+```
+
+RA-1: LD scored with HTc against IRL with rho (Holm over 7); the frozen E1-P (Holm over 14) and S8 rows stay as
+reported. RA-2: per-study interval rules stay primary; uniform Path A or B is a sensitivity analysis. RA-3: waveform-
+flip cells (distinct intervention unit) reweighted without retraining. RA-4: clip count of A0 in E*. RA-5: edge-case
+census, nothing imputed. RA-6: parity by recorded `max_group`, descriptive. RA-7: 58 distinct cells + 6 nested rows.
+`label-sequence` is a re-derived recipe for an aggregate whose producer was not preserved (parity not verified).
+
+## 9. Figures and tables of the manuscript
+
+```bash
+python -m eeg_label_auditing make-displays --archive <research archive root> --out displays/ [--manuscript-readback] [--strict]
+```
+
+Copies the 29 declared cohort-level inputs (SHA-256 checked against `src/eeg_label_auditing/displays/manifest.json`)
+into a temporary work tree, runs the archived generators (vendored, `displays/VENDOR.json`), applies the declared
+post-generation table edits (`displays/post_edits.json`) and reads every output back against the archive
+(`DISPLAY_READBACK.tsv`, `DISPLAY_RECEIPT.json`). Figures need the GNU FreeFont TrueType files at the paths named in
+the archived figure style. Inline tables typed in the manuscript source are not generated (see the archive report).
+
+## 10. Numerical diagnostics
+
+```bash
+python -m eeg_label_auditing numerics-probe --device cuda --numerics deterministic_fp32 --positive-control 1e-3 --out probe/
+python -m eeg_label_auditing numerics-compare --a units/run_a --b units/run_b --out compare/
+```
+
+`numerics-probe` uses synthetic data only; `numerics-compare` compares two executions of the same refits (prediction
+agreement, execution-noise share of the per-refit accuracy). See docs/NUMERICS.md for what these do and do not show.
 
 ## Glossary of codes kept from the original analysis
 
@@ -130,12 +180,12 @@ analysis outputs.
 |---|---|
 | Exact-count flips on a weak leak (cancellation check) | not ported |
 | Thinning analyses and fold-coupling controls of the DEAP networks | not ported (exploratory) |
-| Neighbour-label and blocked-reference analyses | not ported; one aggregate has no producing script |
+| Neighbour-label and blocked-reference analyses | not ported (they rescore private units of nine directories and need the historical 2-s Lee2019 store); the label-sequence aggregate, which never had a committed producer, has a re-derived recipe (`label-sequence`; real-data parity not verified) |
 | DEAP decomposition and leave-one-trial-out reference (reference dependence) | not ported (GPU, exploratory) |
 | Recomputations, decision-flag extraction and ordering audit of the earlier analyses | not ported (audit tooling) |
 | Blind-spot duplicates pilot | not ported (exploratory) |
 | Pilot aggregate analysis (Lee2019, 14 participants) | refits supported, aggregate analysis not ported |
-| Cross-variant decision-flag count of the estimator sensitivity analysis | per-variant outputs supported (`recovery --variant`); the flag table itself is not a command |
+| Cross-variant decision-flag count of the estimator sensitivity analysis | `decision-flags` (per-variant outputs from `recovery --variant`); recount of the archived aggregate verified (9 of 128) |
 | Data-integrity rebuild (window store rebuilt and compared by hash) | `build-store` supported; the hash comparison is not included (it would need identifying trial hashes) |
 | HS-Stroke store builder | not ported (built by earlier code of the related study); the copies workflow takes a prepared store (UNIT_LAYOUT.md) |
 | Whole-trial 4-s Lee2019 covariance store used by the label-free case | historical builder not included; `label-free` accepts any store with that layout |

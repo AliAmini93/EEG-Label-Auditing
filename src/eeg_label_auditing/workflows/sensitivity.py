@@ -194,7 +194,7 @@ def add_parser(sub) -> None:
     fmt = argparse.RawDescriptionHelpFormatter
     p = sub.add_parser("interval-rules", help="RA-2: interval-contradiction flags under per-study and uniform rules (aggregates)",
                        description=__doc__, formatter_class=fmt)
-    p.add_argument("--archive", default=None, help="archive root holding reports/r19/aggregate/*.json (see docs/DISPLAYS.md)")
+    p.add_argument("--archive", default=None, help="archive root holding reports/r19/aggregate/*.json (see docs/WORKFLOWS.md section 8)")
     p.add_argument("--input", nargs="+", default=None, metavar="KIND:LABEL=PATH",
                    help="recovery aggregates, KIND in network, segment, copies, lowdose; e.g. segment:deap_arousal=results/arousal.json")
     p.add_argument("--out", required=True, help="output folder (RA2_interval_rule.tsv, RA2_summary.json)")
