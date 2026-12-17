@@ -1,0 +1,148 @@
+{
+ "about": "Display generators copied from the research archive at 3dc69ceadaa888796a9bec6cf981c3cfe8a7bd6d (cohort-level aggregates only). Run by make-displays in a temporary work tree; they never write outside it.",
+ "files": [
+  {
+   "file": "R23B/scripts/r23b_make_tables.py",
+   "archive_path": "publication/label_auditing_r23_20261209/R23B/scripts/r23b_make_tables.py",
+   "archive_commit": "3dc69ceadaa888796a9bec6cf981c3cfe8a7bd6d",
+   "archive_git_blob": "d1e1e12ebcdea0799d3b3aa8a233b5ee93e4e479",
+   "vendored_sha256": "0eae34527c5c2bc964436beb38d8204d005439a386b99bcb62eb5e0679dfc2ce",
+   "changes": [
+    "interpreter path in the usage text replaced by <fixed interpreter> (1x)"
+   ]
+  },
+  {
+   "file": "R23B_PLUS/scripts/r23bp_make_tables.py",
+   "archive_path": "publication/label_auditing_r23_20261209/R23B_PLUS/scripts/r23bp_make_tables.py",
+   "archive_commit": "3dc69ceadaa888796a9bec6cf981c3cfe8a7bd6d",
+   "archive_git_blob": "25e53847d113575ffc16793cc5bb7e402c07e924",
+   "vendored_sha256": "0fa0ea4247e577e2c35ab9e5765a08c15fbf4ff5a125be8226e55921e1d715ba",
+   "changes": [
+    "interpreter path in the usage text replaced by <fixed interpreter> (1x)"
+   ]
+  },
+  {
+   "file": "R23C_PLUS/scripts/r23cp_make_table_s9.py",
+   "archive_path": "publication/label_auditing_r23_20261209/R23C_PLUS/scripts/r23cp_make_table_s9.py",
+   "archive_commit": "3dc69ceadaa888796a9bec6cf981c3cfe8a7bd6d",
+   "archive_git_blob": "31924933487b49b8dd18cd10de702526a89a5092",
+   "vendored_sha256": "bb1b295c9ea9d229160526fc7251bcf5cb0575f5357cfcbdc2724189acd6b5cb",
+   "changes": [
+    "interpreter path in the usage text replaced by <fixed interpreter> (1x)",
+    "git blob and last commit of the source not recorded (no git); the SHA-256 is still recorded",
+    "R23C baseline comparison (git d5454eb) replaced by the make-displays readback against the archived table",
+    "unused git() helper removed"
+   ]
+  },
+  {
+   "file": "R23E/scripts/r23e_style.py",
+   "archive_path": "publication/label_auditing_r23_20261209/R23E/scripts/r23e_style.py",
+   "archive_commit": "3dc69ceadaa888796a9bec6cf981c3cfe8a7bd6d",
+   "archive_git_blob": "789ad093624f672e26e320f0ea874df3ce59a200",
+   "vendored_sha256": "9b39b7a871c92d7b5f3c195b25a3b3cf5ef4eaa1bec7b1dc3c716093b1ebe8b2",
+   "changes": [
+    "none (verbatim)"
+   ]
+  },
+  {
+   "file": "R23E/scripts/r23e_fig_overview.py",
+   "archive_path": "publication/label_auditing_r23_20261209/R23E/scripts/r23e_fig_overview.py",
+   "archive_commit": "3dc69ceadaa888796a9bec6cf981c3cfe8a7bd6d",
+   "archive_git_blob": "71d37e867061194c47bc89973b1d32df8fc62753",
+   "vendored_sha256": "c5311317fbd6a677e5145c73aa0d2704a3d36e646b71651a6911994722824d89",
+   "changes": [
+    "interpreter path in the usage text replaced by <fixed interpreter> (1x)"
+   ]
+  },
+  {
+   "file": "R23E/scripts/r23e_fig_perm.py",
+   "archive_path": "publication/label_auditing_r23_20261209/R23E/scripts/r23e_fig_perm.py",
+   "archive_commit": "3dc69ceadaa888796a9bec6cf981c3cfe8a7bd6d",
+   "archive_git_blob": "9374596d769958615668b6a6897b983340e872b3",
+   "vendored_sha256": "9186e71d870a0a795e873183065a19c66a94b29f0d383bfd9c146c55732627d6",
+   "changes": [
+    "interpreter path in the usage text replaced by <fixed interpreter> (1x)"
+   ]
+  },
+  {
+   "file": "R23E/scripts/r23e_fig_recovery.py",
+   "archive_path": "publication/label_auditing_r23_20261209/R23E/scripts/r23e_fig_recovery.py",
+   "archive_commit": "3dc69ceadaa888796a9bec6cf981c3cfe8a7bd6d",
+   "archive_git_blob": "82f43a8cbb457ed4c14bcbeb6b997615fa84d4c6",
+   "vendored_sha256": "809f18aaf47b425aaec8c3fe57be98431c7f7ebdcb40c711692eb8aef5e9642c",
+   "changes": [
+    "interpreter path in the usage text replaced by <fixed interpreter> (1x)"
+   ]
+  },
+  {
+   "file": "R23E/scripts/r23e_fig_budget.py",
+   "archive_path": "publication/label_auditing_r23_20261209/R23E/scripts/r23e_fig_budget.py",
+   "archive_commit": "3dc69ceadaa888796a9bec6cf981c3cfe8a7bd6d",
+   "archive_git_blob": "a2febb430e40793998264fd85bcc1875ba0a2e68",
+   "vendored_sha256": "5b4e7eeb5be4cb8421fc032d4ad7ef1d0d62454e134e969388ff695c38fbbb2c",
+   "changes": [
+    "interpreter path in the usage text replaced by <fixed interpreter> (1x)"
+   ]
+  },
+  {
+   "file": "R23E/scripts/r23e_tables.py",
+   "archive_path": "publication/label_auditing_r23_20261209/R23E/scripts/r23e_tables.py",
+   "archive_commit": "3dc69ceadaa888796a9bec6cf981c3cfe8a7bd6d",
+   "archive_git_blob": "6464d1ff4ac5c6cc72940cd9d87bcaf7ba43b317",
+   "vendored_sha256": "633cfca852de78d2e6a6d66a560df7000e9eef06198b083b0bd03467dc462184",
+   "changes": [
+    "none (verbatim)"
+   ]
+  },
+  {
+   "file": "R24D3/scripts/r24d3_common.py",
+   "archive_path": "publication/label_auditing_r23_20261209/R24D3/scripts/r24d3_common.py",
+   "archive_commit": "3dc69ceadaa888796a9bec6cf981c3cfe8a7bd6d",
+   "archive_git_blob": "446543a8e548cfd6c1710faaf74188ef1e1c8251",
+   "vendored_sha256": "b85c8b3a42b5602c317ef6b5c582c245c2fb805b0d4895e268d37de9b61f30dc",
+   "changes": [
+    "interpreter path in the usage text replaced by <fixed interpreter> (1x)"
+   ]
+  },
+  {
+   "file": "R24D3/scripts/r24d3_fig_overview.py",
+   "archive_path": "publication/label_auditing_r23_20261209/R24D3/scripts/r24d3_fig_overview.py",
+   "archive_commit": "3dc69ceadaa888796a9bec6cf981c3cfe8a7bd6d",
+   "archive_git_blob": "c69f1b6684b78069e7059e0db0c4bbd8b7b7690c",
+   "vendored_sha256": "d45c612e47b7425dbbe4f4e7f3e545d5bd0d04f3c693b87eca62bc65ed16122f",
+   "changes": [
+    "none (verbatim)"
+   ]
+  },
+  {
+   "file": "R24D3/scripts/r24d3_fig_matched.py",
+   "archive_path": "publication/label_auditing_r23_20261209/R24D3/scripts/r24d3_fig_matched.py",
+   "archive_commit": "3dc69ceadaa888796a9bec6cf981c3cfe8a7bd6d",
+   "archive_git_blob": "91e23052bbeb8fa17e347733701eec302dd3bfd1",
+   "vendored_sha256": "1dc1006da365334f2149bc62fff5e3a2b1ad95d108ba376d9bc9ced06a1b059d",
+   "changes": [
+    "none (verbatim)"
+   ]
+  },
+  {
+   "file": "R24D3/scripts/r24d3_tables.py",
+   "archive_path": "publication/label_auditing_r23_20261209/R24D3/scripts/r24d3_tables.py",
+   "archive_commit": "3dc69ceadaa888796a9bec6cf981c3cfe8a7bd6d",
+   "archive_git_blob": "1bf56995f230217919d70969f645078cdacf08f8",
+   "vendored_sha256": "c016eaaea8dad8aea1a5cc019d94330ac93d0c31c5b680b1e6caa8b317dba92d",
+   "changes": [
+    "previous table body read from the archive copy of tab_e1_primary.tex instead of git (same body)"
+   ]
+  },
+  {
+   "file": "R24D3/scripts/r24d3_readback.py",
+   "archive_path": "publication/label_auditing_r23_20261209/R24D3/scripts/r24d3_readback.py",
+   "archive_commit": "3dc69ceadaa888796a9bec6cf981c3cfe8a7bd6d",
+   "archive_git_blob": "e0b3ebab695dda8211e6a8951e925241aa78ecd2",
+   "vendored_sha256": "fc53e56b5919fd94f2993cd25a2735e242792ab758b02dd7b1ed85d946b4564e",
+   "changes": [
+    "none (verbatim)"
+   ]
+  }
+ ]
+}

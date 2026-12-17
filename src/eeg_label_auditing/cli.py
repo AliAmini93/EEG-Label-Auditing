@@ -12,11 +12,11 @@ import argparse  # noqa: E402
 
 from . import __version__  # noqa: E402
 from .numerics import NumericsError  # noqa: E402
-from .workflows import (data_stores, external_recipe, interval, label_free, matched_analyse,  # noqa: E402
+from .workflows import (data_stores, displays, external_recipe, interval, label_free, matched_analyse,  # noqa: E402
                         matched_classical, matched_network, recovery_studies, refits, segment_copies, sensitivity, synthetic)
 
 MODULES = (synthetic, interval, data_stores, refits, segment_copies, matched_classical, matched_network, matched_analyse,
-           recovery_studies, label_free, external_recipe, sensitivity)
+           recovery_studies, label_free, external_recipe, sensitivity, displays)
 
 
 def parser() -> argparse.ArgumentParser:
