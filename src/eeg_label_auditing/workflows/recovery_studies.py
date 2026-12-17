@@ -5,6 +5,10 @@ the TS+MLP units if present), network (final epoch, readouts per epoch, best-tes
 units), segment (DEAP band power at q = 0.05, DEAP networks at q = 0.10), copies (HS-Stroke), lowdose (F1 low dose and
 F3 exact-count flips against the base refits). --variant chooses the estimator fed into the rules (R = the reported analyses);
 --compare checks every numeric leaf of the chosen subtrees against a reference JSON (absolute tolerance 1e-9).
+Sensitivity options (post-outcome; defaults reproduce the reported analyses): --a0-clip n0 clips A0 in E* with the scored
+rows of the unmodified refit instead of the flipped-arm rows (RA-4; compare the two outputs with compare-verdicts);
+--census TSV writes the edge-case census of every per-participant cell (RA-5: empty arms, too few refits, zero variance
+at 0 and 1e-12, undefined p counted as non-rejection or excluded).
 """
 
 from __future__ import annotations
@@ -14,6 +18,7 @@ import json
 
 import numpy as np
 
+from .. import ra
 from .. import recovery as es
 from .. import runtime, units
 
@@ -24,16 +29,22 @@ TREES = {"classical": ["C0", "C1", "C2", "C3", "C4", "C5"],
          "lowdose": ["F1_low_dose", "F3_exact_count_flips"]}
 
 
-def study(kind: str, dirs: list[str], v: str = "R", epochs_dirs=None, q: float = 0.05, f1=None, f3=None) -> dict:
+def study(kind: str, dirs: list[str], v: str = "R", epochs_dirs=None, q: float = 0.05, f1=None, f3=None, parts=None) -> dict:
+    """parts: optional dict that receives the per-participant cells of each sub-study (for the RA-5 census)."""
+    parts = {} if parts is None else parts
     if kind == "classical":
         merged: dict[int, dict] = {}
         for d in dirs:
             for pid, u in es.iter_units([d]):
                 merged.setdefault(pid, {}).update(es.classical_participant(u))
+        parts["classical"] = [merged[p] for p in sorted(merged)]
         return es.classical_tests([merged[p] for p in sorted(merged)], v)
     if kind == "network":
         fin = [es.network_participant(u) for _, u in es.iter_units(dirs)]
         epu = [e for e in (es.network_epoch_participant(u) for _, u in es.iter_units(epochs_dirs or dirs)) if e]
+        parts["network:final"] = fin
+        if epu:
+            parts["network:per_epoch"] = epu
         if not epu:                    # final-epoch-trainer units only: no per-epoch read-outs, so no H8/H9
             return {"all": es.network_final(fin, v),
                     "per_epoch": {"n_participants": 0, "note": "no per-epoch read-outs in these units; H8/H9 not computed "
@@ -44,9 +55,12 @@ def study(kind: str, dirs: list[str], v: str = "R", epochs_dirs=None, q: float =
         for _, u in es.iter_units(dirs, check="all"):
             per.append(es.c_participant(u, q))
             ys.append(u["y"].astype(np.float64))
+        parts["segment"] = per
         return es.module_c(per, ys, v)
     if kind == "copies":
-        return es.module_d([es.d_participant(u) for _, u in es.iter_units(dirs, check="all")], v)
+        dp = [es.d_participant(u) for _, u in es.iter_units(dirs, check="all")]
+        parts["copies"] = [p["per"] for p in dp]
+        return es.module_d(dp, v)
     base = {pid: u for pid, u in es.iter_units(dirs, check="all")}
     b05 = {pid: es.f_cells(u, 0.05) for pid, u in base.items()}
     b5 = {pid: es.f_cells(u, 0.5, tags=("G500",)) for pid, u in base.items()}
@@ -55,6 +69,7 @@ def study(kind: str, dirs: list[str], v: str = "R", epochs_dirs=None, q: float =
     p1, p3 = sorted(set(base) & set(low)), sorted(set(base) & set(ex))
     e_by_q = {qq: [es.f_cells(ex[p], qq, tags=("G500",)) for p in p3] for qq in (0.05, 0.5)}
     b_by_q = {0.05: [b05[p] for p in p3], 0.5: [b5[p] for p in p3]}
+    parts.update({"lowdose:F1|q0.0125": [low[p] for p in p1], "lowdose:F3_exact|q0.05": e_by_q[0.05], "lowdose:F3_exact|q0.5": e_by_q[0.5]})
     return {"F1_low_dose": es.module_f1([b05[p] for p in p1], [low[p] for p in p1], v),
             "F3_exact_count_flips": es.module_f3(e_by_q, b_by_q, v)}
 
@@ -83,6 +98,9 @@ def add_parser(sub) -> None:
     p.add_argument("--q", type=float, default=0.05, help="segment: dose of the analysed refits (0.05 band power, 0.10 networks)")
     p.add_argument("--variant", choices=es.VARIANTS, default="R")
     p.add_argument("--compare", default=None, help="reference JSON with the same subtrees")
+    p.add_argument("--a0-clip", choices=("n_conf", "n0"), default="n_conf",
+                   help="clip count of A0 in E*: n_conf (historical, default) or n0 (sensitivity RA-4)")
+    p.add_argument("--census", default=None, metavar="TSV", help="also write the RA-5 edge-case census of every cell (and a .json summary)")
     p.add_argument("--out", required=True)
     p.set_defaults(func=run)
 
@@ -92,8 +110,19 @@ def run(a) -> int:
     clock = runtime.Clock()
     if a.kind == "lowdose" and not (a.lowdose_units and a.exact_units):
         raise SystemExit("--kind lowdose needs --lowdose-units and --exact-units")
-    res = study(a.kind, a.units, a.variant, a.epochs_units, a.q, a.lowdose_units, a.exact_units)
+    es.A0_CLIP = a.a0_clip
+    parts: dict = {}
+    try:
+        res = study(a.kind, a.units, a.variant, a.epochs_units, a.q, a.lowdose_units, a.exact_units, parts)
+    finally:
+        es.A0_CLIP = "n_conf"
     res = json.loads(json.dumps(res, default=units._jsonable))
+    if a.a0_clip != "n_conf":
+        res["a0_clip"] = a.a0_clip                     # only on the sensitivity run; default output unchanged
+    if a.census:
+        rows = [r for name, per in parts.items() if per for r in ra.census_parts(f"{a.kind}:{name}" if ":" not in name else name, per)]
+        units.atomic_tsv(a.census, rows, ("RA-5 edge-case census (recovery convention: undefined p counted as non-rejection)",))
+        units.atomic_json(str(a.census) + ".json", ra.census_summary(rows))
     if a.compare:
         res["comparison"] = compare(a.kind, res, json.loads(open(a.compare, encoding="utf-8").read()))
         print(f"comparison: {'PASS' if res['comparison']['pass'] else 'FAIL'}", flush=True)

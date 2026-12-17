@@ -81,6 +81,42 @@ def test_ra1_sensitivity_table_and_recheck(chain, tmp_path):
     assert r.returncode == 5 and "1 mismatches" in r.stdout
 
 
+def test_ra4_ra5_recovery_options(chain, tmp_path):
+    """--a0-clip n0 and --census leave the reported recovery output unchanged; compare-verdicts reads both."""
+    u = chain / "units" / "classical"
+    base, alt, cen = tmp_path / "base.json", tmp_path / "n0.json", tmp_path / "census.tsv"
+    assert run("recovery", "--kind", "classical", "--units", u, "--out", base).returncode == 0
+    r = run("recovery", "--kind", "classical", "--units", u, "--census", cen, "--out", tmp_path / "same.json")
+    assert r.returncode == 0, r.stderr
+    a, b = json.loads(base.read_text()), json.loads((tmp_path / "same.json").read_text())
+    assert {k: v for k, v in a.items() if k != "compute"} == {k: v for k, v in b.items() if k != "compute"}
+    rows = units.read_tsv(cen)
+    assert rows and all(int(x["n_participants"]) == 4 for x in rows)
+    r = run("recovery", "--kind", "classical", "--units", u, "--a0-clip", "n0", "--out", alt)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(alt.read_text())["a0_clip"] == "n0" and "a0_clip" not in a
+    r = run("compare-verdicts", "--base", base, "--alternative", alt, "--out", tmp_path / "cv")
+    assert r.returncode == 0, r.stderr
+    assert json.loads((tmp_path / "cv" / "VERDICTS_SUMMARY.json").read_text())["boolean_leaves_compared"] > 0
+
+
+def test_ra5_matched_census(chain, tmp_path):
+    base = chain / "results" / "matched.json"
+    if not base.exists():
+        pytest.skip("needs test_refits_to_matched_analysis first")
+    out = tmp_path / "m.json"
+    r = run("matched-analyse", "--refits", chain / "units" / "classical", "--matched", chain / "units" / "matched",
+            "--sensitivity", "census", "--out", out)
+    assert r.returncode == 0, r.stderr
+    a, b = json.loads(base.read_text()), json.loads(out.read_text())
+    assert set(b) - set(a) == {"RA5_census_E1"} and all(a[k] == b[k] for k in a if k != "compute")
+    rows = b["RA5_census_E1"]["rows"]
+    det = a["detection_table_classical"]
+    for x in rows:
+        d = det[f"classical|{x['cell']}|{x['arm']}|k{x['k']}"]
+        assert x["rate_incl_undefined"] == d["rate"] and x["n_nan_p"] == d["undefined"]     # same denominators as reported
+
+
 def test_parameter_lock(chain):
     r = run("refits-classical", "--store", chain / "store", "--cohort", "dreyer2023", "--stage", "all", "--decoders", "TSLR",
             "--out", chain / "units" / "classical")

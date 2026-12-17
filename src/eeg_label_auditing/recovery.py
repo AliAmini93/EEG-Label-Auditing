@@ -26,6 +26,17 @@ from . import scoring, units
 from .stats import holm, inside, mean_ci, one_sided
 
 VARIANTS = ("R", "HTc", "HT", "ARMS_C")
+A0_CLIP = "n_conf"        # clip count of A0 in E*: n_conf (historical) or n0 (sensitivity RA-4); set by recovery --a0-clip
+
+
+def a0_rows(c: dict) -> float:
+    """Rows used to clip A0 in E*: the flipped arm pooled over the q refits (n_conf, historical) or the scored rows of the
+    unmodified refit (n0 = (n_cong + n_conf) / refits x rows per unit)."""
+    if A0_CLIP == "n_conf":
+        return c["n_conf"] * c["w"]
+    if A0_CLIP == "n0":
+        return (c["n_cong"] + c["n_conf"]) / c["n_runs"] * c["w"]
+    raise ValueError(f"A0_CLIP must be n_conf or n0, not {A0_CLIP!r}")
 
 
 def variant(c: dict, v: str) -> dict:
@@ -109,7 +120,7 @@ def _beta(c):
 
 
 def _estar_classical(c):
-    return float(expit(scoring.lg(c["a0"], c["n_conf"] * c["w"]) - _beta(c)))
+    return float(expit(scoring.lg(c["a0"], a0_rows(c)) - _beta(c)))
 
 
 def _dominated(c):
@@ -367,7 +378,7 @@ def network_epoch_participant(u: dict) -> dict:
 
 
 def _network_est(c: dict) -> dict:
-    e = scoring.recovery(c["a_cong"], c["a_conf"], c["a0"], c["n_cong"] * c["w"], c["n_conf"] * c["w"])
+    e = scoring.recovery(c["a_cong"], c["a_conf"], c["a0"], c["n_cong"] * c["w"], c["n_conf"] * c["w"], a0_rows(c))
     tau, a0 = c["tau"], c["a0"]
     ok = tau < 1.0
     # MIX, L0, U0 use the cell's tau (as historically); recovery() used a_cong - a_conf, identical unless a variant
@@ -594,14 +605,17 @@ def _os(x):
     return one_sided(x, with_t=False, with_less=True)
 
 
-def leaky_cell(cs: list[dict], refs: list[dict]) -> dict:
-    """Segment-level / natural-copy leaky cell against its reference counterpart, the route without the declared own-label path (lists aligned by participant)."""
+def leaky_cell(cs: list[dict], refs: list[dict], e_star: list | None = None) -> dict:
+    """Segment-level / natural-copy leaky cell against its reference counterpart, the route without the declared own-label path (lists aligned by participant).
+    e_star: per-participant E* values replacing the cell's own (sensitivity RA-3 only)."""
     n = len(cs)
     ref, ref_q = np.array([r["a0"] for r in refs]), np.array([r["a_all"] for r in refs])
     a0, tau = np.array([c["a0"] for c in cs]), np.array([c["tau"] for c in cs])
     a_conf = np.array([c["a_conf"] for c in cs])
     est = [_network_est({**c, "se_tau": c.get("se_tau", float("nan"))}) for c in cs]
     e = {k: np.array([x[k] for x in est]) for k in ("E_star", "MIX", "L0", "U0")}
+    if e_star is not None:
+        e["E_star"] = np.asarray(e_star, dtype=np.float64)
     dom = int(sum(x["dominated"] for x in est))
     lo, hi = _os(ref - e["L0"]), _os(e["U0"] - ref)
     out = {"n": n, "reference": mean_ci(ref), "reference_at_dose": mean_ci(ref_q), "leaky_a0": mean_ci(a0),

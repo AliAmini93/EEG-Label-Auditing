@@ -94,12 +94,13 @@ def lg(p: float, n: float) -> float:
     return float(logit(clip(p, n)))
 
 
-def recovery(a_cong: float, a_conf: float, a0: float, n_cong_rows: float, n_conf_rows: float) -> dict:
-    """E*, MIX, MID, L0, U0 and the identity-dominance flag from one leaky cell (n in rows; A0 clipped with the flipped-arm count)."""
+def recovery(a_cong: float, a_conf: float, a0: float, n_cong_rows: float, n_conf_rows: float, a0_rows: float | None = None) -> dict:
+    """E*, MIX, MID, L0, U0 and the identity-dominance flag from one leaky cell (n in rows). A0 is clipped with the
+    flipped-arm count (historical) unless a0_rows is given (sensitivity RA-4: rows of the unmodified refit)."""
     beta = 0.5 * (lg(a_cong, n_cong_rows) - lg(a_conf, n_conf_rows))
     tau = a_cong - a_conf
     ok = tau < 1.0
-    return {"E_star": float(expit(lg(a0, n_conf_rows) - beta)),
+    return {"E_star": float(expit(lg(a0, n_conf_rows if a0_rows is None else a0_rows) - beta)),
             "MIX": a_conf / (1.0 - tau) if ok else float("nan"),
             "MID": 0.5 * (a_cong + a_conf),
             "L0": a0 - 0.5 * tau, "U0": (a0 - tau) / (1.0 - tau) if ok else float("nan"),

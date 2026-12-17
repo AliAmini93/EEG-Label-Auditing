@@ -14,6 +14,7 @@ Primary family: N2000, k = 10, LD against IRL and PERM-F, Holm over 14 McNemar p
 Newcombe (1998) method 10 (matched.paired; --newcombe-method 8 reproduces the legacy interval of the first analysis).
 --sensitivity ra1 adds the post-outcome RA-1 family (LD scored with HTc against IRL with rho, Holm over 7) and the E1-P
 LD-IRL p values adjusted within those 7 (descriptive); `contrast-table` turns the output into the RA-1 table.
+--sensitivity census adds the RA-5 edge-case census; --sensitivity parity-strata the RA-6 network parity by max_group.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ import numpy as np
 
 from .. import contrasts
 from .. import designs as sd
+from .. import ra
 from .. import matched as e1
 from .. import runtime, scoring, stats, units
 from ..recovery import select_epochs
@@ -374,12 +376,15 @@ def parity_classical() -> dict:
     return {"participants_checked": checked, "cells": out, "pass": bool(ok and checked == 4)}
 
 
-def parity_network(pilot: bool = False) -> dict:
+def parity_network(pilot: bool = False, records: dict | None = None) -> dict:
+    """records: optional dict that receives per participant, route, network and arm the identical-prediction counts,
+    the per-refit statistic differences and the max_group recorded in the unit (RA-6)."""
     agree, d_ld, d_irl = {}, {}, {}
     files = _files("matched_network")
     for f in files:
         new = units.load(f)
         names = json.loads(str(new["run_names"]))
+        mg = units.meta(new).get("params", {}).get("max_group")
         y = new["y"].astype(np.int64)
         for tag in STORED_NET:
             st = npz("network_refits", int(f.stem.split("_")[1]))
@@ -393,8 +398,14 @@ def parity_network(pilot: bool = False) -> dict:
                 a[0] += int((ps == pn).sum())
                 a[1] += int(ps.size)
                 Ss, Sn = scoring.unit_scores(ps, y, trial), scoring.unit_scores(pn, y, trial)
-                d_ld.setdefault(f"{tag}|{n}", []).extend((e1.rr_runs(Sn[:2], flip[ld]) - e1.rr_runs(Ss[:2], flip[ld])).tolist())
-                d_irl.setdefault(f"{tag}|{n}", []).extend((e1.assigned_runs(Sn[2:], flip[q5]) - e1.assigned_runs(Ss[2:], flip[q5])).tolist())
+                dl = e1.rr_runs(Sn[:2], flip[ld]) - e1.rr_runs(Ss[:2], flip[ld])
+                di = e1.assigned_runs(Sn[2:], flip[q5]) - e1.assigned_runs(Ss[2:], flip[q5])
+                d_ld.setdefault(f"{tag}|{n}", []).extend(dl.tolist())
+                d_irl.setdefault(f"{tag}|{n}", []).extend(di.tolist())
+                if records is not None:
+                    for arm, sl, dv in (("LD", slice(0, 2), dl), ("IRL", slice(2, 4), di)):
+                        records.setdefault((tag, n, arm), []).append({"mg": mg, "same": int((ps[sl] == pn[sl]).sum()),
+                                                                      "size": int(ps[sl].size), "diff": dv.tolist()})
     cells, src = {}, {}
     for key, (k, m) in agree.items():
         n = key.split("|")[1]
@@ -429,8 +440,9 @@ def analyse(ld_source: dict | None = None, parity_gate: bool = True, sensitivity
         why = (f"{c['participants_checked']} parity units found, the gate needs 4" if c["participants_checked"] != 4
                else "parity refits differ from the stored refits")
         raise SystemExit(f"STOP: classical parity gate not passed ({why}); --no-parity-gate skips it")
+    rec6: dict = {}
     if "matched_network" in DIRS:
-        par["network"] = parity_network()
+        par["network"] = parity_network(records=rec6 if "parity-strata" in sensitivity else None)
     ld_src = ld_source or par.get("network", {}).get("ld_source", {})
     ids = [int(f.stem.split("_")[1]) for f in _files("matched")]
     net_ids = {int(f.stem.split("_")[1]) for f in _files("matched_network")}
@@ -499,6 +511,25 @@ def analyse(ld_source: dict | None = None, parity_gate: bool = True, sensitivity
     if "network_refits_seed1000" in DIRS:
         res["S10_seed_dependence_LD"] = seed_check()
     res["S5_cost"] = cost()
+    if "census" in sensitivity:                    # RA-5 (post-outcome): edge cases of every detection-table cell
+        rows, absent = [], []
+        for fam, tags, ks in (("classical", ("G500", "W500", "G2000", "N2000", "Sin", "Sout"), K_CLASSICAL),
+                              ("network", ("G500", "W500", "G2000", "N2000", "S", "S0"), K_NETWORK)):
+            for tag in tags:
+                for d in (DECS[tag] if fam == "classical" else NETS):
+                    for arm in ARMS:
+                        for k in ks:
+                            r = ra.census_e1(gather, parts, fam, tag, d, arm, k, e1.guard, tag in ("G500", "G2000", "Sin", "S0"))
+                            (rows.append(r) if r else absent.append(f"{fam}|{tag}|{d}|{arm}|k{k}"))
+        res["RA5_census_E1"] = {"label": "implementation census (post-outcome); nothing imputed", "rows": rows,
+                                "summary": ra.census_summary(rows), "cells_not_available": absent}
+    if "parity-strata" in sensitivity and rec6:   # RA-6 (post-outcome, descriptive): parity by realised group size
+        mgs = sorted({x["mg"] for v in rec6.values() for x in v}, key=str)
+        strata = {"pooled": lambda m: True, **{f"max_group={g}": (lambda m, g=g: m == g) for g in mgs}}
+        res["RA6_parity_by_layout"] = {"label": "descriptive; strata follow the recorded max_group of each unit, not randomisation; "
+                                                "no causal effect of the group size is estimated",
+                                       "participants_by_max_group": {str(g): sum(x["mg"] == g for x in rec6[next(iter(rec6))]) for g in mgs},
+                                       "rows": ra.parity_strata(rec6, strata)}
     res["compute"] = {**clock.read(), "device": "cpu"}
     return res
 
@@ -517,8 +548,10 @@ def add_parser(sub) -> None:
                    help="paired interval: 10 (default) or 8 (legacy interval of the first analysis)")
     p.add_argument("--ld-source", default="", help='override, e.g. "EEGNet=stored,Shallow=refit"')
     p.add_argument("--no-parity-gate", action="store_true")
-    p.add_argument("--sensitivity", nargs="+", choices=("ra1",), default=(),
-                   help="add post-outcome sensitivity families: ra1 = LD-HTc vs IRL-rho (RA-1); frozen families are unchanged")
+    p.add_argument("--sensitivity", nargs="+", choices=("ra1", "census", "parity-strata"), default=(),
+                   help="add post-outcome sensitivity outputs (frozen families unchanged): ra1 = LD-HTc vs IRL-rho (RA-1); "
+                        "census = edge-case census of the detection tables (RA-5); parity-strata = network parity by recorded "
+                        "max_group (RA-6, needs --matched-network)")
     p.add_argument("--out", required=True, help="output JSON (cohort aggregates)")
     p.set_defaults(func=run)
 

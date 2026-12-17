@@ -9,6 +9,12 @@ contrast-table     RA-1: rows of the RA-1 family (needs matched-analyse --sensit
                    (Holm over all 14) and of S8, each with method-10 and method-8 intervals and both classifications.
 recheck-contrasts  recompute every derived column of a contrast table from its counts and guard columns (for an
                    archived table whose participant-level units are not available).
+waveform-weighting RA-3: HS-Stroke waveform-flip cells weighted by row (historical) and by distinct waveform, with three
+                   declared A0 clip counts; reads copies units (participant level, private); writes cohort aggregates.
+compare-verdicts   RA-4: boolean decisions and E* errors of two outputs of one analysis, e.g. recovery with
+                   --a0-clip n_conf (historical) and --a0-clip n0.
+estar-inventory    RA-7: the 64-row E* inventory (58 distinct cells + 6 nested Lee2019 40-of-54 rows), each row checked
+                   against its cohort-level source in an archive root.
 These analyses read cohort-level aggregates only. They were defined after the outcomes were known.
 """
 
@@ -18,7 +24,8 @@ import argparse
 import json
 from pathlib import Path
 
-from .. import contrasts
+from .. import contrasts, ra
+from .. import recovery as es
 from .. import interval_rules as ir
 from .. import units
 
@@ -90,6 +97,50 @@ def run_recheck_contrasts(a) -> int:
     return 0 if summary["mismatches"] == 0 else 5
 
 
+def run_waveform_weighting(a) -> int:
+    from .. import runtime
+    runtime.quiet_known_warnings()
+    pw = [ra.waveform_participant(u, pid if a.check_flip_stream else None) for pid, u in es.iter_units(a.units, check="all")]
+    if not pw:
+        raise FileNotFoundError("no copies units")
+    rows, mat, summary = ra.copies_weighting(pw)
+    out = Path(a.out)
+    units.atomic_tsv(out / "RA3_waveform_weighting.tsv", rows, ("RA-3 evaluation weighting of the waveform-flip cells (post-outcome; no retraining)",))
+    units.atomic_tsv(out / "RA3_shifts_materiality.tsv", mat, ("paired shifts, equal-waveform minus equal-row; materiality criteria declared in advance of this port",))
+    units.atomic_json(out / "RA3_summary.json", summary)
+    print(f"{summary['participants']} participants; material: {summary['material']}; grouping checks: {summary['waveform_grouping_checks']}")
+    return 0
+
+
+def run_compare_verdicts(a) -> int:
+    base, alt = (json.loads(Path(x).read_text(encoding="utf-8")) for x in (a.base, a.alternative))
+    n, changed = ra.changed_verdicts(base, alt)
+    shifts = ra.estar_shifts(base, alt)
+    out = Path(a.out)
+    units.atomic_tsv(out / "VERDICTS_CHANGED.tsv", changed or [{"path": "", "base": None, "alternative": None}],
+                     (f"{n} boolean leaves compared; {len(changed)} changed",))
+    if shifts:
+        units.atomic_tsv(out / "ESTAR_SHIFTS.tsv", shifts, ("E* error per node: alternative minus base, percentage points",))
+    units.atomic_json(out / "VERDICTS_SUMMARY.json", {"boolean_leaves_compared": n, "boolean_leaves_changed": len(changed),
+                                                      "estar_nodes": len(shifts), "estar_material_ge_0.25pp": sum(s["material_ge_0.25pp"] for s in shifts),
+                                                      "estar_max_abs_shift_pp": max((abs(s["shift_pp"]) for s in shifts), default=0.0)})
+    print(f"{n} boolean leaves compared, {len(changed)} changed; {len(shifts)} E* nodes")
+    return 0
+
+
+def run_estar_inventory(a) -> int:
+    inv = units.read_tsv(a.inventory)
+    rows, summary = ra.inventory(inv, a.archive, a.tolerance)
+    out = Path(a.out)
+    units.atomic_tsv(out / "RA7_inventory.tsv", rows, ("RA-7 E* inventory by cohort",))
+    units.atomic_json(out / "RA7_summary.json", summary)
+    c = summary["checks"]
+    ok = c["rows_equal_to_source"] == c["rows"] and c["nested_rows_have_parent"] and c["no_duplicate_row"]
+    print(f"{c['rows']} rows ({summary['counts']['distinct']} distinct + {summary['counts']['nested']} nested); equal to source: "
+          f"{c['rows_equal_to_source']}; max difference {c['max_abs_difference_pp']:.2e} pp")
+    return 0 if ok else 5
+
+
 def add_parser(sub) -> None:
     fmt = argparse.RawDescriptionHelpFormatter
     p = sub.add_parser("interval-rules", help="RA-2: interval-contradiction flags under per-study and uniform rules (aggregates)",
@@ -110,3 +161,22 @@ def add_parser(sub) -> None:
     p.add_argument("--tolerance", type=float, default=1e-9, help="absolute tolerance for floats (default 1e-9)")
     p.add_argument("--out", required=True, help="output folder (CONTRAST_RECHECK.tsv, CONTRAST_RECHECK.json)")
     p.set_defaults(func=run_recheck_contrasts)
+    p = sub.add_parser("waveform-weighting", help="RA-3: HS-Stroke waveform-flip cells weighted by row and by waveform (copies units)",
+                       description=__doc__, formatter_class=fmt)
+    p.add_argument("--units", nargs="+", required=True, metavar="DIR", help="copies units (build-store copies + refits)")
+    p.add_argument("--check-flip-stream", action="store_true", help="also check the flips against the historical HS-Stroke stream")
+    p.add_argument("--out", required=True, help="output folder (RA3_*.tsv, RA3_summary.json)")
+    p.set_defaults(func=run_waveform_weighting)
+    p = sub.add_parser("compare-verdicts", help="RA-4: changed boolean decisions and E* shifts between two outputs of one analysis",
+                       description=__doc__, formatter_class=fmt)
+    p.add_argument("--base", required=True, help="output JSON of the reported analysis (e.g. recovery --a0-clip n_conf)")
+    p.add_argument("--alternative", required=True, help="output JSON of the sensitivity run (e.g. recovery --a0-clip n0)")
+    p.add_argument("--out", required=True)
+    p.set_defaults(func=run_compare_verdicts)
+    p = sub.add_parser("estar-inventory", help="RA-7: the E* inventory rows against their cohort-level sources",
+                       description=__doc__, formatter_class=fmt)
+    p.add_argument("--inventory", required=True, help="PLOTTED_figS_estar_inventory.tsv (make-displays figure_data/)")
+    p.add_argument("--archive", required=True, help="archive root holding the recovery aggregates named in the inventory")
+    p.add_argument("--tolerance", type=float, default=1e-9)
+    p.add_argument("--out", required=True)
+    p.set_defaults(func=run_estar_inventory)
