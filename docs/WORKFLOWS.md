@@ -25,6 +25,9 @@ python -m eeg_label_auditing build-store --cohort lee2019 --data "<Lee2019 MAT f
 python -m eeg_label_auditing build-store --cohort lee2019 --recipe historical --data "<Lee2019 MAT folder>" --out stores/lee2019_historical
 ```
 
+`compare-stores --new <rebuilt store> --old <earlier store> --out integrity.json` compares two stores by tolerance tier
+(counts only; exit code 5 if the pass rule fails).
+
 `--recipe historical` writes the two Lee2019 stores of the earlier analyses: `c3/` (whole-trial 4-s windows, the
 store of `label-free`) and `c4/` (six 2-s windows including the pre-cue window, `session` in meta). On synthetic MAT
 files it is bitwise equal to the historical builder. Its 2-s windows differ from the package recipe only in the
@@ -208,7 +211,7 @@ analysis outputs.
 | Blind-spot duplicates pilot | not ported (exploratory) |
 | Pilot aggregate analysis (Lee2019, 14 participants) | `pilot` ports the cited `cells` block (equal to the historical code on synthetic units; the archived pilot units are private, so real-data parity is not verified); recovery, ranking and multi-dose blocks not ported. The first pilot's aggregate was written by an uncommitted version of the historical analyser. |
 | Cross-variant decision-flag count of the estimator sensitivity analysis | `decision-flags` (per-variant outputs from `recovery --variant`); recount of the archived aggregate verified (9 of 128) |
-| Data-integrity rebuild (window store rebuilt and compared by hash) | `build-store` supported; the hash comparison is not included (it would need identifying trial hashes) |
+| Data-integrity rebuild (window store rebuilt and compared) | `build-store`, then `compare-stores` (meta equality and the EEG/covariance tolerance tiers, counts only); the raw-file digest and duplicate-window stages are not included (they need identifying digests) and the stream re-derivation of stored units is not a command |
 | HS-Stroke store builder | not ported (built by earlier code of the related study); the copies workflow takes a prepared store (UNIT_LAYOUT.md) |
 | Whole-trial 4-s Lee2019 covariance store used by the label-free case | `build-store --cohort lee2019 --recipe historical` (c3/); bitwise equal to the historical builder on synthetic MAT files; not compared with the historical store on the real files |
 | Lee2019 historical store builder differences | `build-store --cohort lee2019 --recipe historical` ports the earlier builder (6 windows, `session`, historical OAS summation order); its raw-file SHA-256 and duplicate-window audits are not included (they need identifying hashes) |

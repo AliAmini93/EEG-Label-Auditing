@@ -12,11 +12,11 @@ import argparse  # noqa: E402
 
 from . import __version__  # noqa: E402
 from .numerics import NumericsError  # noqa: E402
-from .workflows import (cancellation, data_stores, displays, external_recipe, interval, label_free, matched_analyse,  # noqa: E402
+from .workflows import (cancellation, data_stores, integrity, displays, external_recipe, interval, label_free, matched_analyse,  # noqa: E402
                         matched_classical, matched_network, neighbour, numerics_probe, pilot, recovery_studies, refits, segment_copies, sensitivity,
                         synthetic)
 
-MODULES = (synthetic, interval, data_stores, refits, segment_copies, matched_classical, matched_network, matched_analyse,
+MODULES = (synthetic, interval, data_stores, integrity, refits, segment_copies, matched_classical, matched_network, matched_analyse,
            recovery_studies, cancellation, pilot, neighbour, label_free, external_recipe, sensitivity, displays, numerics_probe)
 
 
