@@ -79,3 +79,35 @@ def test_label_free_reads_no_test_label():
     out = label_free.analyse({"participant": r[:, 0], "label": r[:, 1], "session": r[:, 2]}, np.stack(covs), flips=2)
     assert out["predictions_changed_by_flipping_test_labels"] == 0
     assert out["predictions_recomputed_under_flipped_test_labels"] == 2 * 2 * 2 * 2 * 20
+
+
+def test_label_free_cohort_key(tmp_path):
+    """--cohort writes the cohort label first (as in the historical aggregate); without it the output is unchanged."""
+    import json
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    from eeg_label_auditing.data import stores
+
+    rng = np.random.default_rng(1)
+    covs, rows = [], []
+    for p in (1, 2):
+        for s in (1, 2):
+            for t in range(12):
+                x = rng.standard_normal((3, 60)) * (1 + 0.5 * (t % 2) * (np.arange(3) == 0))[:, None]
+                covs.append(x @ x.T / 60)
+                rows.append((p, 1 + t % 2, s))
+    r = np.asarray(rows)
+    np.savez(tmp_path / stores.META, participant=r[:, 0], label=r[:, 1], session=r[:, 2])
+    np.save(tmp_path / stores.COVS, np.stack(covs))
+    env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src"), "PYTHONDONTWRITEBYTECODE": "1"}
+    outs = {}
+    for name, extra in (("with", ["--cohort", "lee2019"]), ("without", [])):
+        res = subprocess.run([sys.executable, "-m", "eeg_label_auditing", "label-free", "--store", str(tmp_path), "--flips", "2",
+                              *extra, "--out", str(tmp_path / f"{name}.json")], capture_output=True, text=True, env=env)
+        assert res.returncode == 0, res.stderr
+        outs[name] = json.loads((tmp_path / f"{name}.json").read_text())
+    assert list(outs["with"])[0] == "cohort" and outs["with"]["cohort"] == "lee2019"
+    assert "cohort" not in outs["without"] and {k: v for k, v in outs["with"].items() if k != "cohort"} == outs["without"]

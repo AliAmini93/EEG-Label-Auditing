@@ -89,6 +89,8 @@ def add_parser(sub) -> None:
     p.add_argument("--store", required=True, help="folder with meta.npz (participant, label, session) and covs.npy")
     p.add_argument("--flips", type=int, default=20)
     p.add_argument("--dose", type=float, default=0.05)
+    p.add_argument("--cohort", default=None, help="cohort label written first in the output (the historical aggregate has "
+                   "cohort = lee2019); omitted: no cohort key")
     p.add_argument("--out", required=True, help="output JSON (cohort aggregates)")
     p.set_defaults(func=run)
 
@@ -98,6 +100,8 @@ def run(a) -> int:
     meta = np.load(store / stores.META, allow_pickle=False)
     covs = np.load(store / stores.COVS, mmap_mode="r")
     res = analyse(meta, covs, a.flips, a.dose)
+    if a.cohort:
+        res = {"cohort": a.cohort, **res}
     units.atomic_json(a.out, res)
     d = res["difference_recentred_minus_plain"]
     print(f"recentred - plain: {d['mean']:+.4f} [{d['lo']:+.4f}, {d['hi']:+.4f}]; predictions changed by flipped test "

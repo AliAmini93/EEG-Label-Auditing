@@ -35,8 +35,9 @@ python -m eeg_label_auditing recovery --kind classical --units units/classical_d
 ```
 
 Lee2019: the same with `--cohort lee2019` (stage `confirmatory`, 40 participants). The 14 pilot participants:
-`--stage pilot --refits ""` with `--scheme bernoulli_v2` or `--scheme partition_v1` (the pilot used whole schemes;
-its aggregate analysis is not ported). `recovery --variant HTc|HT|ARMS_C` gives the estimator sensitivity analyses.
+`--stage pilot --refits ""` with `--scheme partition_v1` (the first pilot) or `--scheme bernoulli_v2` (its amendment),
+then `pilot --units ...` for the cohort cells (the `cells` block of the historical pilot analysis; its recovery,
+ranking and multi-dose blocks were not cited and are not ported). `recovery --variant HTc|HT|ARMS_C` gives the estimator sensitivity analyses.
 
 ## 3. Low dose and exact-count flips
 
@@ -107,7 +108,7 @@ python -m eeg_label_auditing refits-copies --store "<prepared HS-Stroke store>" 
 python -m eeg_label_auditing recovery --kind copies --units units/copies --out results/copies.json
 python -m eeg_label_auditing external-recipe-run --data "<Dreyer2023>/BCI Database/Signals" --eligible eligible.json --out units/external
 python -m eeg_label_auditing external-recipe-analyse --units units/external --out results/external.json
-python -m eeg_label_auditing label-free --store "<whole-trial covariance store>" --out results/label_free.json
+python -m eeg_label_auditing label-free --store "<whole-trial covariance store>" --cohort lee2019 --out results/label_free.json
 ```
 
 ## 7. Intervals
@@ -191,7 +192,7 @@ analysis outputs.
 | DEAP decomposition and leave-one-trial-out reference (reference dependence) | not ported (GPU, exploratory) |
 | Recomputations, decision-flag extraction and ordering audit of the earlier analyses | not ported (audit tooling) |
 | Blind-spot duplicates pilot | not ported (exploratory) |
-| Pilot aggregate analysis (Lee2019, 14 participants) | refits supported, aggregate analysis not ported |
+| Pilot aggregate analysis (Lee2019, 14 participants) | `pilot` ports the cited `cells` block (equal to the historical code on synthetic units; the archived pilot units are private, so real-data parity is not verified); recovery, ranking and multi-dose blocks not ported. The first pilot's aggregate was written by an uncommitted version of the historical analyser. |
 | Cross-variant decision-flag count of the estimator sensitivity analysis | `decision-flags` (per-variant outputs from `recovery --variant`); recount of the archived aggregate verified (9 of 128) |
 | Data-integrity rebuild (window store rebuilt and compared by hash) | `build-store` supported; the hash comparison is not included (it would need identifying trial hashes) |
 | HS-Stroke store builder | not ported (built by earlier code of the related study); the copies workflow takes a prepared store (UNIT_LAYOUT.md) |
