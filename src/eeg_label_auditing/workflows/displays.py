@@ -135,6 +135,14 @@ def _structural(work: Path, gen_dir: Path, root: Path) -> list[dict]:
     return out
 
 
+def readback_counts(path: Path) -> dict:
+    """Counts of the manuscript numerical readback (a TSV with a status column). ok only if there are rows and every
+    status is PASS; a missing status column counts as not PASS."""
+    st = [r.get("status", "") for r in units.read_tsv(path)]
+    n_pass = sum(s == "PASS" for s in st)
+    return {"rows": len(st), "PASS": n_pass, "not_PASS": len(st) - n_pass, "ok": bool(st) and n_pass == len(st)}
+
+
 def run(a) -> int:
     man, edits = manifest(), json.loads((HERE / "post_edits.json").read_text(encoding="utf-8"))
     root, out = Path(a.archive).resolve(), Path(a.out)
@@ -192,8 +200,7 @@ def run(a) -> int:
         if a.manuscript_readback:
             nr = work / PK / "R24D3/NUMERICAL_READBACK.tsv"
             shutil.copyfile(nr, out / "MANUSCRIPT_NUMERICAL_READBACK.tsv")
-            st = [r.get("status", "") for r in units.read_tsv(nr)]
-            manu = {"rows": len(st), "PASS": sum(s == "PASS" for s in st), "not_PASS": sum(s != "PASS" for s in st)}
+            manu = readback_counts(nr)
         struct = _structural(work, gen_dir, root)
         units.atomic_tsv(out / "DISPLAY_READBACK.tsv", rows,
                          (f"make-displays readback against the archive (commit {man['archive_commit']} in the manifest); "
@@ -222,7 +229,7 @@ def run(a) -> int:
               f"plotted readback: {plotted_ok}; structural checks: {sum(s['result'] for s in struct)}/{len(struct)}"
               + (f"; manuscript readback: {manu['PASS']}/{manu['rows']} PASS" if manu is not None else ""))
         ok = num_ok and plotted_ok and all(s["result"] for s in struct) and all(p["result_equals_declared"] for p in post)
-        ok = ok and (manu is None or (manu["rows"] > 0 and manu["not_PASS"] == 0))      # a failed manuscript check fails the run
+        ok = ok and (manu is None or manu["ok"])                                         # a failed manuscript check fails the run
         return 0 if ok and (fig_ok or not a.strict) else 5
     finally:
         if a.keep_work:

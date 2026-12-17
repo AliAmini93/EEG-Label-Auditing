@@ -85,6 +85,19 @@ def test_output_inside_archive_is_refused(tmp_path):
     assert r.returncode != 0 and "outside the archive" in r.stderr
 
 
+def test_manuscript_readback_failure_fails(tmp_path):
+    """Any manuscript readback row that is not PASS (or a table without rows or status) makes the run fail."""
+    f = tmp_path / "r.tsv"
+    f.write_text("id\tstatus\nA\tPASS\nB\tPASS\n")
+    assert displays.readback_counts(f) == {"rows": 2, "PASS": 2, "not_PASS": 0, "ok": True}
+    f.write_text("id\tstatus\nA\tPASS\nB\tFAIL\n")
+    assert displays.readback_counts(f)["ok"] is False and displays.readback_counts(f)["not_PASS"] == 1
+    f.write_text("id\tvalue\nA\t1\n")
+    assert displays.readback_counts(f)["ok"] is False
+    f.write_text("id\tstatus\n")
+    assert displays.readback_counts(f)["ok"] is False
+
+
 @pytest.mark.skipif(not FREESANS.is_file(), reason="GNU FreeFont TrueType files not installed")
 def test_launcher_keeps_only_the_declared_font_files(tmp_path):
     files = {k: f"/usr/share/fonts/truetype/freefont/FreeSans{s}.ttf"
