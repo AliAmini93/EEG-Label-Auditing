@@ -1,5 +1,5 @@
-# Packaging metadata only. Nothing has been built or installed from this file: the package is run from the checkout
-# with PYTHONPATH=src (README.md). Versions in requirements.txt are the tested ones, not minimum requirements.
+# Offline wheel and source-distribution builds are verified with setuptools.build_meta (no installation or network
+# fetch; README.md). Versions in requirements.txt are the tested ones, not minimum requirements.
 # No licence is declared: licensing is pending (README.md, NOTICE.md).
 
 [build-system]
