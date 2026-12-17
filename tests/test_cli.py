@@ -22,9 +22,12 @@ def run(*args, cwd=None):
 ORIGINAL = {"synthetic-demo", "newcombe", "eligibility", "build-store", "refits-classical", "refits-lowdose", "refits-network",
             "refits-deap", "refits-copies", "matched-classical", "matched-network", "matched-analyse", "recovery", "label-free",
             "external-recipe-run", "external-recipe-analyse"}
-ADDED = {"interval-rules", "make-displays", "contrast-table", "recheck-contrasts", "waveform-weighting",
+ADDED = {"interval-rules", "make-displays", "verify-inline-tables", "contrast-table", "recheck-contrasts", "waveform-weighting",
          "compare-verdicts", "estar-inventory", "decision-flags", "numerics-probe", "numerics-compare",
-         "label-sequence", "cancellation", "pilot", "neighbour-labels", "blocked-reference", "compare-stores"}
+         "numerics-rerun", "numerics-gates", "numerics-analyse", "label-sequence", "cancellation", "pilot",
+         "neighbour-labels", "blocked-reference", "compare-stores", "integrity-raw", "integrity-units",
+         "deap-decompose-analyse", "deap-loto-analyse", "deap-decompose-run", "deap-loto-run",
+         "thinning-analyse", "thinning-c2s"}
 
 
 def test_command_list():
