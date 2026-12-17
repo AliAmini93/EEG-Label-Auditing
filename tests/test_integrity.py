@@ -62,3 +62,33 @@ def test_compare_stores_cli(tmp_path):
     r = run("compare-stores", "--new", tmp_path / "b", "--old", tmp_path / "a", "--out", tmp_path / "field.json")
     f = json.loads((tmp_path / "field.json").read_text())
     assert r.returncode == 5 and f["meta_fields_in_one_store_only"] == ["onset"] and all(f["meta_equal"].values())
+
+
+def test_integrity_units_pass_and_corrupted_flip_fails(tmp_path):
+    synthetic.make_store(tmp_path / "store", participants=2, trials=40)
+    r = run("refits-classical", "--store", tmp_path / "store", "--cohort", "dreyer2023",
+            "--decoders", "MDM", "--pipelines", "G500", "--refits", "0.05:2,0.5:1",
+            "--out", tmp_path / "u", "--workers", 1)
+    assert r.returncode == 0, r.stderr
+    r = run("integrity-units", "--meta", tmp_path / "store", "--store", f"c1:{tmp_path / 'u'}",
+            "--pipelines", "G500", "--scheme", "v2", "--refits", "0.05:2,0.5:1", "--out", tmp_path / "ok.json")
+    assert r.returncode == 0, r.stdout + r.stderr
+    ok = json.loads((tmp_path / "ok.json").read_text())
+    assert ok["pass"] and ok["stores"]["c1"]["all_equal"] and ok["stores"]["c1"]["units"] == 2
+    assert "unit_" not in (tmp_path / "ok.json").read_text()
+
+    uf = sorted((tmp_path / "u").glob("unit_*.npz"))[0]
+    d = dict(np.load(uf, allow_pickle=False))
+    d["flip"] = d["flip"].copy()
+    d["flip"][1, 0] = ~d["flip"][1, 0]
+    np.savez(uf, **d)
+    r = run("integrity-units", "--meta", tmp_path / "store", "--store", f"c1:{tmp_path / 'u'}",
+            "--pipelines", "G500", "--scheme", "v2", "--refits", "0.05:2,0.5:1", "--out", tmp_path / "bad.json")
+    assert r.returncode == 5
+    bad = json.loads((tmp_path / "bad.json").read_text())
+    assert not bad["pass"] and bad["stores"]["c1"]["flip_equal"] == 1
+
+
+def test_integrity_raw_missing_dir(tmp_path):
+    r = run("integrity-raw", "--data", tmp_path / "empty", "--out", tmp_path / "r.json")
+    assert r.returncode == 3 and "missing input" in r.stderr
