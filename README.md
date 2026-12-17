@@ -14,7 +14,7 @@ licence yet (see [Licensing](#licensing)).
 | Part | Content |
 |---|---|
 | `src/eeg_label_auditing/` | library: designs (folds, flips, seeded streams), scoring, recovery estimators (E\*, MIX, L0/U0), matched-refit decisions (LD, IRL, PERM-F, PERM-RF, HTc), Newcombe paired intervals, classical decoders, grouped EEGNet-8,2 / ShallowConvNet, dataset readers and window stores |
-| `src/eeg_label_auditing/workflows/` | 27 command-line workflows (`python -m eeg_label_auditing --help`): data and stores, refits, analyses, post-outcome sensitivity analyses, numerical diagnostics, regeneration of the manuscript's figures and tables |
+| `src/eeg_label_auditing/workflows/` | 32 command-line workflows (`python -m eeg_label_auditing --help`): data and stores, integrity comparison, refits, analyses, exploratory checks, post-outcome sensitivity analyses, numerical diagnostics, regeneration of the manuscript's figures and tables |
 | `src/eeg_label_auditing/displays/` | the archived figure and table generators of the manuscript (vendored with their provenance, `VENDOR.json`), the SHA-256 manifest of their cohort-level inputs and the declared post-generation table edits |
 | `configs/analysis_runs.json` | parameters of the analysis runs reported in the manuscript, per analysis (network runs: `numerics: historical`) |
 | `docs/` | [WORKFLOWS.md](docs/WORKFLOWS.md) (command order per analysis, glossary, unsupported parts), [SPECIFICATIONS.md](docs/SPECIFICATIONS.md) (declared specifications the analyses depend on), [NUMERICS.md](docs/NUMERICS.md) (numerical profiles of network training), [UNIT_LAYOUT.md](docs/UNIT_LAYOUT.md), [DATA_ACCESS.md](docs/DATA_ACCESS.md) |
