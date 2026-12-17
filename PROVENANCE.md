@@ -84,6 +84,15 @@ Derivations:
     `matched-analyse --sensitivity`, `compare-verdicts`, `estar-inventory`;
   * the cross-variant decision flags: `decision-flags`.
 * **ported verbatim**: the execution-noise share (`numerics_probe.noise_share`) of the R24D-1 v2 aggregate analysis.
+* **ported from the historical scripts, then checked against them on synthetic inputs only** (their real-data
+  inputs are private units, stores or raw files):
+  * `refits-lowdose --module F4` and `cancellation`: flips, per-participant values and cohort aggregation equal,
+    to 1.4e-17;
+  * `pilot`, the cited `cells` block: equal, difference 0 on both pilot schemes;
+  * `neighbour-labels` and `blocked-reference`: equal, difference 0;
+  * `build-store --cohort lee2019 --recipe historical` (`data/lee2019_historical.py`): all five arrays bitwise equal
+    on synthetic MAT files;
+  * `label-free --cohort`: output key only.
 * **new**: numerical profiles and device choice (`numerics.py`); `numerics-probe` and `numerics-compare`;
   `make-displays`; input validation and exit codes.
 * **re-derived, original producer not preserved**: `label-sequence` (the sequence-structure aggregate of the earlier
@@ -98,8 +107,8 @@ Derivations:
 | RA-7 `estar-inventory` on the archived inventory | 64 rows (58 distinct + 6 nested) identical; summary keys equal |
 | `decision-flags` on the archived E2 aggregate and the 10 historical R aggregates | 9 changed decisions (7 met → not met, 2 not met → met) of 128, equal to the stored counts |
 
-Tested on synthetic units only: RA-3, RA-4, RA-5, RA-6, the ARMS_C side of `decision-flags`, `label-sequence` and
-`numerics-compare`. Their real-data inputs are participant-level units, which this package does not include and these
+Tested on synthetic units only: RA-3, RA-4, RA-5, RA-6, the ARMS_C side of `decision-flags`, `label-sequence`,
+`numerics-compare`, and the ports listed above. Their real-data inputs are participant-level units, which this package does not include and these
 checks did not read.
 
 Numerical profiles: `historical` reproduces the library defaults of the archived network refits. The proposed default

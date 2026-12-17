@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from .. import runtime, units
-from ..data import dreyer2023, lee2019, stores
+from ..data import dreyer2023, lee2019, lee2019_historical, stores
 
 
 def run_eligibility(a) -> int:
@@ -21,17 +21,19 @@ def run_eligibility(a) -> int:
 
 
 def _part(args):
-    cohort, data, pid, parts = args
+    cohort, data, pid, parts, recipe = args
     runtime.be_nice()
     f = Path(parts) / f"part_{pid:03d}.npz"
     if not f.exists():
-        mod = dreyer2023 if cohort == "dreyer2023" else lee2019
+        mod = dreyer2023 if cohort == "dreyer2023" else (lee2019_historical if recipe == "historical" else lee2019)
         units.atomic_savez(f, **mod.participant_part(data, pid))
     return pid
 
 
 def run_build(a) -> int:
     out = Path(a.out)
+    if a.recipe == "historical" and a.cohort != "lee2019":
+        raise SystemExit("--recipe historical exists for Lee2019 only")
     parts = out / "parts"
     parts.mkdir(parents=True, exist_ok=True)
     if a.cohort == "dreyer2023":
@@ -43,9 +45,14 @@ def run_build(a) -> int:
     ids = ids[:a.limit or None]
     clock = runtime.Clock()
     with Pool(min(a.workers, max(1, len(ids))), initializer=runtime.be_nice) as pool:
-        for i, pid in enumerate(pool.imap_unordered(_part, [(a.cohort, a.data, p, str(parts)) for p in ids]), 1):
+        for i, pid in enumerate(pool.imap_unordered(_part, [(a.cohort, a.data, p, str(parts), a.recipe) for p in ids]), 1):
             print(f"participant {i}/{len(ids)} done", flush=True)
     loaded = [units.load(parts / f"part_{p:03d}.npz") for p in ids]
+    if a.recipe == "historical":
+        info = lee2019_historical.assemble(loaded, out)
+        units.atomic_json(out / "BUILD_RECEIPT.json", {"cohort": a.cohort, "recipe": "historical", **info, **clock.read()})
+        print(json.dumps(info))
+        return 0
     info = stores.assemble(loaded, out)
     for kind in ("covs",):
         x = np.load(out / stores.COVS, mmap_mode="r")
@@ -66,6 +73,9 @@ def add_parser(sub) -> None:
     p.add_argument("--cohort", choices=("dreyer2023", "lee2019"), required=True)
     p.add_argument("--data", required=True, help="Dreyer2023 Signals folder, or the folder with the Lee2019 MAT files")
     p.add_argument("--eligible", default=None, help="Dreyer2023: JSON written by 'eligibility'")
+    p.add_argument("--recipe", choices=("package", "historical"), default="package",
+                   help="Lee2019 only. historical: the stores of the earlier analyses, c3/ (whole-trial 4-s, for label-free) "
+                        "and c4/ (six 2-s windows incl. pre-cue, session in meta); see data/lee2019_historical.py")
     p.add_argument("--out", required=True)
     p.add_argument("--workers", type=int, default=2)
     p.add_argument("--limit", type=int, default=0)

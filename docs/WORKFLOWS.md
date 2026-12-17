@@ -22,7 +22,14 @@ python -m eeg_label_auditing eligibility --data "<Dreyer2023>/BCI Database/Signa
 python -m eeg_label_auditing build-store --cohort dreyer2023 --data "<Dreyer2023>/BCI Database/Signals" \
     --eligible eligible.json --out stores/dreyer2023
 python -m eeg_label_auditing build-store --cohort lee2019 --data "<Lee2019 MAT folder>" --out stores/lee2019
+python -m eeg_label_auditing build-store --cohort lee2019 --recipe historical --data "<Lee2019 MAT folder>" --out stores/lee2019_historical
 ```
+
+`--recipe historical` writes the two Lee2019 stores of the earlier analyses: `c3/` (whole-trial 4-s windows, the
+store of `label-free`) and `c4/` (six 2-s windows including the pre-cue window, `session` in meta). On synthetic MAT
+files it is bitwise equal to the historical builder. Its 2-s windows differ from the package recipe only in the
+summation order of the OAS diagonal (largest relative difference 2.2e-16 on synthetic data). Neither recipe has been
+compared with the historical stores built from the real files.
 
 ## 2. Own-label refits and recovery (classical decoders)
 
@@ -108,7 +115,7 @@ python -m eeg_label_auditing refits-copies --store "<prepared HS-Stroke store>" 
 python -m eeg_label_auditing recovery --kind copies --units units/copies --out results/copies.json
 python -m eeg_label_auditing external-recipe-run --data "<Dreyer2023>/BCI Database/Signals" --eligible eligible.json --out units/external
 python -m eeg_label_auditing external-recipe-analyse --units units/external --out results/external.json
-python -m eeg_label_auditing label-free --store "<whole-trial covariance store>" --cohort lee2019 --out results/label_free.json
+python -m eeg_label_auditing label-free --store stores/lee2019_historical/c3 --cohort lee2019 --out results/label_free.json
 ```
 
 ## 7. Intervals
@@ -203,6 +210,6 @@ analysis outputs.
 | Cross-variant decision-flag count of the estimator sensitivity analysis | `decision-flags` (per-variant outputs from `recovery --variant`); recount of the archived aggregate verified (9 of 128) |
 | Data-integrity rebuild (window store rebuilt and compared by hash) | `build-store` supported; the hash comparison is not included (it would need identifying trial hashes) |
 | HS-Stroke store builder | not ported (built by earlier code of the related study); the copies workflow takes a prepared store (UNIT_LAYOUT.md) |
-| Whole-trial 4-s Lee2019 covariance store used by the label-free case | historical builder not included; `label-free` accepts any store with that layout |
-| Lee2019 historical store builder differences | `build-store --cohort lee2019` implements the documented recipe; the historical store was built by an earlier script |
+| Whole-trial 4-s Lee2019 covariance store used by the label-free case | `build-store --cohort lee2019 --recipe historical` (c3/); bitwise equal to the historical builder on synthetic MAT files; not compared with the historical store on the real files |
+| Lee2019 historical store builder differences | `build-store --cohort lee2019 --recipe historical` ports the earlier builder (6 windows, `session`, historical OAS summation order); its raw-file SHA-256 and duplicate-window audits are not included (they need identifying hashes) |
 | Figures and manuscript tables | drawn in the manuscript repository from the aggregates, not here |
