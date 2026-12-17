@@ -15,6 +15,8 @@ compare-verdicts   RA-4: boolean decisions and E* errors of two outputs of one a
                    --a0-clip n_conf (historical) and --a0-clip n0.
 decision-flags     E2: every decision of recovery outputs under the reported variant (R) and an alternative (e.g.
                    recovery --variant ARMS_C), counted per study ("9 of 128"); or recounted from an archived E2 aggregate.
+label-sequence     R19-H: same-label share of the true labels at lags 1-4 within recording runs (re-derived; the original
+                   producer was not preserved). Reads y and rec_run of unit files (participant level); writes cohort means.
 estar-inventory    RA-7: the 64-row E* inventory (58 distinct cells + 6 nested Lee2019 40-of-54 rows), each row checked
                    against its cohort-level source in an archive root.
 These analyses read cohort-level aggregates only. They were defined after the outcomes were known.
@@ -26,7 +28,9 @@ import argparse
 import json
 from pathlib import Path
 
-from .. import contrasts, ra
+import numpy as np
+
+from .. import contrasts, ra, sequence
 from .. import recovery as es
 from .. import interval_rules as ir
 from .. import units
@@ -170,6 +174,22 @@ def run_decision_flags(a) -> int:
     return 0
 
 
+def run_label_sequence(a) -> int:
+    seqs = []
+    for _, u in es.iter_units(a.units, check="design"):
+        if "rec_run" not in u:
+            raise SystemExit("units lack rec_run (the recording run of each trial)")
+        seqs.append((u["y"].astype(np.int64), u["rec_run"].astype(np.int64)))
+    if not seqs:
+        raise FileNotFoundError("no units")
+    res = {a.label: sequence.cohort(seqs, tuple(range(1, a.max_lag + 1)))}
+    units.atomic_json(a.out, res)
+    r = res[a.label]
+    print(f"{r['participants']} participants; lag-1 same-label share {r['share_same_label_at_lag1']['mean']:.4f} "
+          f"(expected if shuffled {r['expected_if_shuffled_without_replacement']:.4f})")
+    return 0
+
+
 def add_parser(sub) -> None:
     fmt = argparse.RawDescriptionHelpFormatter
     p = sub.add_parser("interval-rules", help="RA-2: interval-contradiction flags under per-study and uniform rules (aggregates)",
@@ -216,3 +236,10 @@ def add_parser(sub) -> None:
     p.add_argument("--e2-archive", default=None, help="archived E2 sensitivity aggregate (recount of its recovery decisions)")
     p.add_argument("--out", required=True)
     p.set_defaults(func=run_decision_flags)
+    p = sub.add_parser("label-sequence", help="R19-H: same-label share of true labels at lags 1-4 within runs (re-derived)",
+                       description=sequence.__doc__, formatter_class=fmt)
+    p.add_argument("--units", nargs="+", required=True, metavar="DIR", help="unit files with y and rec_run in acquisition order")
+    p.add_argument("--label", default="cohort", help="key of the output object (e.g. lee2019)")
+    p.add_argument("--max-lag", type=int, default=4)
+    p.add_argument("--out", required=True, help="output JSON")
+    p.set_defaults(func=run_label_sequence)
