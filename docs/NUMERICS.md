@@ -1,7 +1,7 @@
 # Numerical profiles of network training
 
 Every command that trains a network (`refits-network`, `matched-network`, `refits-deap --decoders networks`,
-`numerics-probe`) takes `--numerics` and `--device`. Code: `src/eeg_label_auditing/numerics.py`.
+`deap-decompose-run`, `deap-loto-run`, `numerics-probe`, `numerics-rerun --execute`) takes `--numerics` and `--device`. Code: `src/eeg_label_auditing/numerics.py`.
 
 | Flag | `historical` | `deterministic_fp32` |
 |---|---|---|
@@ -27,6 +27,11 @@ Every command that trains a network (`refits-network`, `matched-network`, `refit
 - Each receipt records: the profile, the device choice, the torch/cuDNN/CUDA build, the driver, the device name and
   compute capability, the threads, every flag, the relevant environment variables, and each group layout (sizes, slots,
   SHA-256). It contains no data and no participant.
+- `PYTORCH_ALLOC_CONF` and `PYTORCH_CUDA_ALLOC_CONF` are both recorded in the receipt environment table (`ENV_KEYS` in
+  `numerics.py`). On PyTorch `2.9.1+cu128` (CUDA build `12.8`, cuDNN `91002`, driver `580.196.07`, RTX 5090, compute
+  capability `12.0`), setting the legacy `PYTORCH_CUDA_ALLOC_CONF` emits a deprecation warning advising
+  `PYTORCH_ALLOC_CONF`; setting `PYTORCH_ALLOC_CONF` emits no warning. Both keys are preserved for backward
+  compatibility with earlier receipts.
 
 ## What the evidence shows, and its limits
 
@@ -54,5 +59,12 @@ None of this proves a mechanism, or invariance to the group size, the device, th
 - `numerics-compare` compares two executions of the same refits. It reports prediction agreement and the execution-noise
   share of the per-refit accuracy: rho, rho_mean and their maximum, with a participant bootstrap (seed 7121306), as in
   the R24D-1 v2 diagnostic. As in that analysis, its `refits` field counts participant × refit values.
-- The real-data orchestration of R24D-1 v2 is not a command here; see REMAINING_GAPS in the archive report. It needs
-  private units, GPU reruns and the job matrix and gates of the archive.
+- `numerics-rerun` emits the 555-row planned job matrix (`--plan matrix`, dry-run only; defaults to dry-run for every
+  plan) and executes targeted synthetic probe jobs only when `--execute` is passed with `--job-index`, `--realization`
+  or `--stage`. Blanket execution and `--plan matrix --execute` are refused. Real-data 31-run jobs are run directly via
+  `refits-network` and `matched-network` with explicit `--numerics` and `--max-group`.
+- `numerics-gates` evaluates the deterministic (D) and historical (H) repeatability gates and per-job eligibility from
+  `D0_SUMMARY.json` and optional `SYNTHETIC_NOISE_SHARE.tsv` / rehearsal folder -> `GATES.json`.
+- `numerics-analyse` compares completed 31-run realization folders (`--realization LABEL=DIR ... --net --group`) and
+  writes `D1_DETECTIONS.tsv`, `D1_PREDICTION_AGREEMENT.tsv`, `D1_NOISE_SHARE.tsv` and `D1_SUMMARY.json` without
+  replacing the archived reference `R0`.

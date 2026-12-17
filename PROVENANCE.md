@@ -137,3 +137,84 @@ torch 2.9.1+cu128, cuDNN 91002), `numerics-probe` found:
 This shows nothing about other devices, drivers, library versions or group sizes (docs/NUMERICS.md). Archived
 network jobs were not run under a deterministic profile.
 
+## Additions and real-data parity on R24D-4B
+
+The R24D-4B completion pass starts from the R24D-4 candidate commit `506292d318f0e3bd2c6452544c3a4b8900c5cb6c` against
+the same frozen research evidence pin `3dc69ceadaa888796a9bec6cf981c3cfe8a7bd6d`. The full parity tables, gap register,
+and privacy/sync receipts are kept with the private research record (`R24D4B`).
+
+**Role and review disclosure:** This pass ran in Antigravity Orchestrator with Gemini 4 Neon / xhigh selected for both
+Planner and Executor inside one unified session. All diff reviews are same-model, single-session reviews; no independent
+or human code review and no independent scientific reproduction have taken place.
+
+### Derivations
+
+* **clean-room implementation (`data/hs_stroke.py`, `build-store --cohort hsstroke`):** implemented from the documented
+  mathematical and format specification of the authors' separate private benchmark repository (pinned at commit
+  `1d5b099de3102cb5aec857419725b4ad7217244e`, v0.2.0, which grants no project-wide reuse licence). Code was not copied
+  verbatim; filtering and OAS shrinkage reuse `data/lee2019_historical.py`. Trial hashes and source subject identifiers
+  are omitted from default outputs (`--write-private-hashes` writes hashes into `distinct.npz` with mode `0600`).
+* **ported from archived analysis scripts:**
+  * `workflows/integrity.py` (`integrity-raw`, `integrity-units`): local-only E4-0..E4-4 raw-file SHA-256 and
+    duplicate-window screening (counts only in `--out`; optional `--private-digests` mode `0600`) and E4-8/9 unit-stream
+    re-derivation with Dreyer2023 presets.
+  * `workflows/pilot.py` (`pilot --full`): opt-in uncited exploratory blocks (`recovery`, `recovery_multi_dose`,
+    `ranking`, `beta_by_dose`) matching the committed pilot-v2 analyser (`bcb7e56`). The default remains `cells`-only.
+    The archived first-pilot JSON (`partition_v1`) was written by an earlier uncommitted revision lacking 183 keys
+    (`shift_*_probit`, `score_mid`); those are never fabricated.
+  * `workflows/deap_decomposition.py` (`deap-decompose-analyse`, `deap-loto-analyse`, `deap-decompose-run`,
+    `deap-loto-run`): DEAP reference-dependence decomposition and leave-one-trial-out (LOTO) reference. Analysis commands
+    keep the verbatim declared-rule reading strings of the original scripts.
+  * `workflows/thinning.py` (`thinning-analyse`, `thinning-c2s`): exploratory thinning summaries and DEAP C2S
+    stratified-thinning control and fold-coupling analyses (with draw-mask re-derivation).
+  * `workflows/numerics_orchestration.py` (`numerics-rerun`, `numerics-gates`, `numerics-analyse`): v2 Option D+
+    555-row planned job matrix, D/H gate evaluation, and 31-run realization comparison (dry-run default; blanket
+    execution and `--plan matrix --execute` refused; `R0` is never replaced).
+* **new / extended:**
+  * `displays/inline_tables.json` and `verify-inline-tables`: traces 24 numeric/status entries in `tab:motivation`
+    (19) and `tab:status` (5) to cohort-level JSONs and manuscript `.tex` sources without modifying the manuscript.
+  * `make-displays --inputs-dir` / `--references-dir`: standalone execution without a full research archive checkout,
+    multi-file missing-input reporting, `reference_copies` SHA-256 verification, fallback to `manifest.json` reference
+    SHA-256 when archived output files are absent on disk, and separated receipt flags (`data_tables_ok`,
+    `figure_bytes_ok`, `environment_font_ok`, `environment_matplotlib_matches_pin`).
+  * `numerics.ENV_KEYS`: records both `PYTORCH_ALLOC_CONF` and legacy `PYTORCH_CUDA_ALLOC_CONF`.
+
+### Real-data parity checks (private environment; fixed tolerances set before evaluation)
+
+| Check | Data tier | Scope | Max diff / result |
+|---|---|---|---|
+| `G-01` RA-1 (`contrast-table` from `matched-analyse --sensitivity ra1`) | real units | 21 rows, 966 cells | `0.0` (0 mismatches) |
+| `G-01` RA-3 (`waveform-weighting`) | real units (14 subj) | 200 main rows (2,000 cells), 44 materiality rows (352 cells), 7 grouping checks (14/14) | `0.0` (note: 1-word prose difference `"here"` in `kish_conditions` and 3 archived-only diagnostic keys in `RA3_summary.json`) |
+| `G-01` RA-4 (`--a0-clip n0` + `compare-verdicts`) | real units | 9/10 studies (397 boolean leaves, 0 changed, `0.0 pp`) + `f2_dreyer2023_025` TSSVM (83 subj, 2 nonzero) | `delta_pp = +0.011237093925325` (`1.73e-18` vs archived; `err_nc` and `err_n0` exact `0.0`) |
+| `G-01` RA-5 (`--census` + `matched-analyse --sensitivity census`) | real units | 974 E1 rows (18,506 cells) + 294 recovery rows (4,410 cells) + 16 F2 rows (176 cells) = 1,284/1,346 | `0.0` (0 mismatches; 62 `R19A_lee2019` rows unmounted) |
+| `G-01` RA-6 (`matched-analyse --sensitivity parity-strata`) | real units | 72 rows, 1,296 cells (34 at `max_group=110`, 49 at `55`) | `0.0` (0 mismatches) |
+| `G-02` E2 (`recovery --variant ARMS_C` + `decision-flags`) | real units | 9/10 studies: 98/98 recovery flags (8 changed: 6 met→not met, 2 not met→met) | `0.0` (0 mismatches; 30 flags / 1 changed in `R19A_lee2019` unmounted; 10-study archive recount 9/128 exact) |
+| `G-03` R24D-1 v2 matrix, gates, R0 replay | archived + real units (83 subj) | 555-row matrix, `GATES.json` (55 leaves), 180 R0 rows in `D1_DETECTIONS.tsv` | exact (`0.0`, 0 mismatches, 0 role diffs); 1,660 rerun units unmounted |
+| `G-04` F4 cancellation (`refits-lowdose --module F4` + `cancellation`) | full CPU rerun from real stores | Dreyer2023 (83 subj, 431 leaves) and Lee2019 (54 subj, 431 leaves) | `6.94e-18` (Dreyer2023, 4/8 Holm reduced, 8/8 detected) and `3.47e-18` (Lee2019, 0/8 reduced, 8/8 detected); `integrity-units` `f4` 1/1 each |
+| `G-05` `pilot` (`cells` block) | real units (14 subj) | v1 (2,304 leaves) and v2 (3,840 leaves) | `1.11e-16` (0 mismatches) |
+| `G-06` `neighbour-labels` | real units | 7/9 accessible dirs (4 + 12 + 12 = 28/32 cells) | `<= 1.39e-17` (2 Lee2019 network dirs unmounted) |
+| `G-06` `blocked-reference` | full CPU rerun from real stores | Dreyer2023 (83 subj, 68 leaves) and Lee2019 (54 subj, 68 leaves) | `1.73e-18` and `1.11e-16` |
+| `G-07` `build-store --cohort lee2019 --recipe historical` | raw-data rebuild (108 MATs, 54 subj) | `c3` (21,600 windows) and `c4` (129,600 windows) via `compare-stores` + bitwise check | bitwise exact (`T0` 100 %, `T1 = T2 = 0`, 7/7 meta exact) |
+| `G-08` `label-sequence` | real unit labels (54 & 83 subj) | 4 lags × 2 cohorts | `0.0` for means, expected-shuffled, and 95 % *t*-intervals (*z*-intervals differ by `7.2e-5`–`1.35e-4`; original producer script never committed) |
+| `G-09` R23E P1, P1b, P2, P3, P4, P5 | real units | P1 (27,905), P1b (157), P2 (232, 76 widened, 0 class changes), P3 (9/10 × 4 variants), P4 (9/10), P5 (145) | P1/P1b/P2/P3/P5 `0.0`; P4 `<= 4.55e-13` (`R19A_lee2019` unmounted) |
+| `G-10` `deap-decompose-analyse` & `deap-loto-analyse` | real units (32 subj) | R20-X (404 leaves, 7 dirs) and R20-Y (114 leaves, 4 dirs) | `0.0` (0 mismatches) |
+| `G-11` `thinning-analyse` & `thinning-c2s` | real units | 6 unit sets (1,508 leaves total + fold-stratified mask check) | `<= 1.11e-16` (0 mismatches) |
+| `G-12` `build-store --cohort hsstroke` | raw-data rebuild (`v1`+`v3`, 278 sessions) | 14 subj, 57,902 instances, 23,382 distinct waveforms (`covs.npy`, `eeg.npy`, `instances.npz`, `distinct.npz`) | bitwise exact (`0` hashes/subject strings in default output) |
+| `G-13` `integrity-raw` & `integrity-units` | raw GDFs (516) + real units | E4-0..E4-4 (86 subj / 498 eligible files, 0 digests in `--out`); E4-8/9 (7 Dreyer2023 stores, 84 leaves) | E4-1..E4-4 shared counts exact; E4-8/9 `0.0` (7/7 equal) |
+| `G-14` `verify-inline-tables` | archived JSONs + `.tex` | `tab:motivation` (19) + `tab:status` (5) | 24/24 PASS |
+| `G-15` `pilot --full` | real units (14 subj) | v2 (24,255 leaves); v1 shared keys (14,349 leaves) | `4.44e-16` (v2), `2.22e-16` (v1 shared; 183 port-only keys absent in uncommitted v1) |
+| `label-free` | real `c3` store (54 subj) | 23 leaves, 864,000 recomputed predictions | `0.0` (0 changed predictions) |
+
+### Unmounted subsets and packaging verification
+
+* **Unmounted in the local verification sandbox:** `R19A_lee2019` (1 of 10 recovery studies, including 2 of 9
+  neighbour-label directories), the 1,660 real-data rerun units of the R24D-1 v2 campaign, and raw DEAP
+  (`data_preprocessed_python`, EULA-covered). Those subsets remain unverified directly in this pass.
+* **Offline packaging:** Wheel (`eeg_label_auditing-0.1.0.dev0-py3-none-any.whl`) and source distribution built offline
+  with `setuptools.build_meta` from a clean `git archive` export (no installation or dependency fetch). Extracted into
+  scratch and verified via `PYTHONPATH`: imports, `importlib.resources` (4 JSON manifests + 14 generator scripts),
+  `--version`, `--help` for all 44 commands, `synthetic-demo`, and standalone `make-displays --inputs-dir`
+  (`--manuscript-readback --strict`, 41/41 verified against manifest SHA-256 with only 1 reference file on disk, 5/5
+  structural, 53/53 PASS).
+
+

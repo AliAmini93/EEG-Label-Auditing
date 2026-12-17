@@ -34,4 +34,6 @@ article is used as test values. No article text is included.
 
 ## Datasets
 
-See docs/DATA_ACCESS.md. None is included.
+See docs/DATA_ACCESS.md. None is included. `build-store --cohort hsstroke` is a clean-room implementation of the
+documented HS-Stroke preprocessing and exact-copy deduplication specification (see PROVENANCE.md); users remain bound
+by the dataset's own terms.

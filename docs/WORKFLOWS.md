@@ -23,16 +23,30 @@ python -m eeg_label_auditing build-store --cohort dreyer2023 --data "<Dreyer2023
     --eligible eligible.json --out stores/dreyer2023
 python -m eeg_label_auditing build-store --cohort lee2019 --data "<Lee2019 MAT folder>" --out stores/lee2019
 python -m eeg_label_auditing build-store --cohort lee2019 --recipe historical --data "<Lee2019 MAT folder>" --out stores/lee2019_historical
+python -m eeg_label_auditing build-store --cohort hsstroke --data "<HS-Stroke v1_sourcedata>" \
+    [--v3 "<HS-Stroke v3_sourcedata>"] --out stores/hsstroke
+```
+
+Local-only integrity commands (counts and booleans only in `--out`; raw digests and participant strings are never
+printed or written unless `--private-digests` / `--write-private-hashes` is requested, written outside Git with mode
+`0600`):
+
+```bash
+python -m eeg_label_auditing integrity-raw --data "<Dreyer2023>/BCI Database/Signals" \
+    [--sha256-json ref_hashes.json] [--eligible eligible.json] [--private-digests digests_private.json] --out e4_raw.json
+python -m eeg_label_auditing integrity-units --meta stores/dreyer2023/meta.npz \
+    --store c1:units/classical_dreyer:c1_classical --out e4_units.json
 ```
 
 `compare-stores --new <rebuilt store> --old <earlier store> --out integrity.json` compares two stores by tolerance tier
 (counts only; exit code 5 if the pass rule fails).
 
 `--recipe historical` writes the two Lee2019 stores of the earlier analyses: `c3/` (whole-trial 4-s windows, the
-store of `label-free`) and `c4/` (six 2-s windows including the pre-cue window, `session` in meta). On synthetic MAT
-files it is bitwise equal to the historical builder. Its 2-s windows differ from the package recipe only in the
-summation order of the OAS diagonal (largest relative difference 2.2e-16 on synthetic data). Neither recipe has been
-compared with the historical stores built from the real files.
+store of `label-free`) and `c4/` (six 2-s windows including the pre-cue window, `session` in meta). Rebuilt on all
+54 real Lee2019 participants (108 raw MAT files, 21,600 trials), both `c3` (21,600 windows) and `c4` (129,600 windows)
+matched the archived historical stores bitwise (`T0` 100 %, `T1 = T2 = 0`, `max_relative_frobenius = 0.0`,
+`max_abs_difference = 0.0`, all 7 metadata arrays exact via `compare-stores`). Its 2-s windows differ from the package
+recipe only in the summation order of the OAS diagonal (largest relative difference 2.2e-16 on synthetic data).
 
 ## 2. Own-label refits and recovery (classical decoders)
 
@@ -46,8 +60,10 @@ python -m eeg_label_auditing recovery --kind classical --units units/classical_d
 
 Lee2019: the same with `--cohort lee2019` (stage `confirmatory`, 40 participants). The 14 pilot participants:
 `--stage pilot --refits ""` with `--scheme partition_v1` (the first pilot) or `--scheme bernoulli_v2` (its amendment),
-then `pilot --units ...` for the cohort cells (the `cells` block of the historical pilot analysis; its recovery,
-ranking and multi-dose blocks were not cited and are not ported). `recovery --variant HTc|HT|ARMS_C` gives the estimator sensitivity analyses.
+then `pilot --units ...` for the cohort cells (the cited `cells` block of the historical pilot analysis; pass
+`--full` to also emit the uncited exploratory `recovery`, `recovery_multi_dose`, `ranking` and `beta_by_dose` blocks
+matching the committed v2 analyser; the earlier v1 aggregate was written by an uncommitted revision lacking `shift_*_probit`
+and `score_mid` keys). `recovery --variant HTc|HT|ARMS_C` gives the estimator sensitivity analyses.
 
 ## 3. Low dose and exact-count flips
 
@@ -61,9 +77,10 @@ python -m eeg_label_auditing cancellation --units units/f4_dreyer --cohort dreye
 ```
 
 F3 (exact-count flips on G500, reference tau) and F4 (independent against exact-count flips on N2000/G2000, the
-cancellation check on a weak leak) are different analyses. The historical F4 run saved no units, so this F4
-workflow has been checked against the historical code on synthetic inputs only (flips identical, per-participant
-values identical, cohort aggregation within 1.4e-17); parity with the archived F4 aggregates needs a full rerun.
+cancellation check on a weak leak) are different analyses. The historical F4 run saved no units; a full CPU rerun from
+the historical covariance stores reproduced the archived F4 aggregates to `6.94e-18` (Dreyer2023, 83 participants,
+431 leaves) and `3.47e-18` (Lee2019, 54 participants, 431 leaves), with exact design-stream agreement via
+`integrity-units` (`f4` preset).
 
 ## 4. Networks (GPU recommended)
 
@@ -121,6 +138,24 @@ python -m eeg_label_auditing external-recipe-analyse --units units/external --ou
 python -m eeg_label_auditing label-free --store stores/lee2019_historical/c3 --cohort lee2019 --out results/label_free.json
 ```
 
+Exploratory DEAP reference-dependence and thinning / fold-coupling commands:
+
+```bash
+# DEAP decomposition (R20-X) and LOTO reference (R20-Y); GPU training for -run, CPU for -analyse
+python -m eeg_label_auditing deap-decompose-run --data "<DEAP>/data_preprocessed_python" --arm x1 --numerics historical --out units/deap_x1
+python -m eeg_label_auditing deap-decompose-analyse --ref units/deap_net --a03 units/deap_a03 --f units/deap_f \
+    --x1 units/deap_x1 --x2 units/deap_x2 --a03s units/deap_a03s --fs units/deap_fs --out results/deap_decomp.json
+python -m eeg_label_auditing deap-loto-run --data "<DEAP>/data_preprocessed_python" --numerics historical --out units/deap_loto
+python -m eeg_label_auditing deap-loto-analyse --loto units/deap_loto --ref units/deap_net \
+    --x1 units/deap_x1 --x2 units/deap_x2 --out results/deap_loto.json
+
+# Thinning (R19-G) and DEAP C2S stratified-thinning control / fold coupling
+python -m eeg_label_auditing thinning-analyse --cohort dreyer2023 --units units/thin_dreyer \
+    --swap units/classical_dreyer --out results/thin_dreyer.json
+python -m eeg_label_auditing thinning-c2s --mode fold-coupling --swap units/deap_net \
+    --dw units/deap_dw --dg units/deap_dg --f units/deap_f --out results/c2s_fc.json
+```
+
 ## 7. Intervals
 
 ```bash
@@ -156,29 +191,51 @@ RA-1: LD scored with HTc against IRL with rho (Holm over 7); the frozen E1-P (Ho
 reported. RA-2: per-study interval rules stay primary; uniform Path A or B is a sensitivity analysis. RA-3: waveform-
 flip cells (distinct intervention unit) reweighted without retraining. RA-4: clip count of A0 in E*. RA-5: edge-case
 census, nothing imputed. RA-6: parity by recorded `max_group`, descriptive. RA-7: 58 distinct cells + 6 nested rows.
-`label-sequence` is a re-derived recipe for an aggregate whose producer was not preserved (parity not verified).
+`label-sequence` is a re-derived recipe for an aggregate whose original producer script was never committed (on the real
+Lee2019 and Dreyer2023 labels, means, expected-shuffled values, and 95 % *t*-interval limits match the archived
+aggregate to `0.0`, while *z*-intervals differ by `~7e-5` to `1.4e-4`; the original script provenance remains absent).
+
+Planned-versus-actual CLI mapping (defaults on `recovery` are unchanged):
+
+| Earlier planned option | Actual command | Note |
+|---|---|---|
+| `recovery --interval-rule` | `interval-rules` | operates on archived cohort-level recovery aggregates |
+| `recovery --weighting waveform` | `waveform-weighting` | operates on HS-Stroke copies units; keeps waveform-flip cells separate |
+| `numerics-rerun` | `numerics-rerun` | added with `numerics-gates` and `numerics-analyse` (section 10); dry-run default |
 
 ## 9. Figures and tables of the manuscript
 
 ```bash
 python -m eeg_label_auditing make-displays --archive <research archive root> --out displays/ [--manuscript-readback] [--strict]
+python -m eeg_label_auditing make-displays --inputs-dir <local inputs folder> --out displays/ [--manuscript-readback] [--strict]
+python -m eeg_label_auditing verify-inline-tables --archive <research archive root> --out inline_check/
 ```
 
-Copies the 29 declared cohort-level inputs (SHA-256 checked against `src/eeg_label_auditing/displays/manifest.json`)
-into a temporary work tree, runs the archived generators (vendored, `displays/VENDOR.json`), applies the declared
-post-generation table edits (`displays/post_edits.json`) and reads every output back against the archive
-(`DISPLAY_READBACK.tsv`, `DISPLAY_RECEIPT.json`). Figures need the GNU FreeFont TrueType files at the paths named in
-the archived figure style. Inline tables typed in the manuscript source are not generated (see the archive report).
+Copies the declared cohort-level inputs (29 display inputs, 1 reference table copy, and 17 readback inputs with
+`--manuscript-readback`; SHA-256 checked against `src/eeg_label_auditing/displays/manifest.json`) into a temporary
+work tree, runs the archived generators (vendored, `displays/VENDOR.json`), applies the declared post-generation table
+edits (`displays/post_edits.json`) and checks every output against the archive (or against the manifest reference
+SHA-256 when archived output files are absent on disk). `--inputs-dir` runs without a full research checkout and lists
+all missing inputs together if any are absent. `DISPLAY_RECEIPT.json` records `data_tables_ok`, `figure_bytes_ok`,
+`environment_font_ok` and `environment_matplotlib_matches_pin` separately. Figures need the GNU FreeFont TrueType files
+at the paths named in the archived figure style. The two hand-typed inline tables (`tab:motivation`, `tab:status`) are
+not regenerated; `verify-inline-tables` checks their 24 numeric/status entries against `displays/inline_tables.json`
+and the manuscript `.tex` sources without modifying them.
 
-## 10. Numerical diagnostics
+## 10. Numerical diagnostics and orchestration
 
 ```bash
 python -m eeg_label_auditing numerics-probe --device cuda --numerics deterministic_fp32 --positive-control 1e-3 --out probe/
 python -m eeg_label_auditing numerics-compare --a units/run_a --b units/run_b --out compare/
+python -m eeg_label_auditing numerics-rerun --plan matrix --out plan/                  # dry-run: 555-row matrix
+python -m eeg_label_auditing numerics-gates --d0-summary D0_SUMMARY.json --out GATES.json
+python -m eeg_label_auditing numerics-analyse --realization R0=units/r0 A=units/a --net Shallow --group R480 --out d1/
 ```
 
 `numerics-probe` uses synthetic data only; `numerics-compare` compares two executions of the same refits (prediction
-agreement, execution-noise share of the per-refit accuracy). See docs/NUMERICS.md for what these do and do not show.
+agreement, execution-noise share of the per-refit accuracy). `numerics-rerun` defaults to dry-run and refuses blanket
+execution (no 50-hour GPU campaign); pass `--execute` with explicit `--job-index`, `--realization` or `--stage` for
+targeted synthetic probe jobs. See docs/NUMERICS.md for what these do and do not show.
 
 ## Glossary of codes kept from the original analysis
 
@@ -198,21 +255,22 @@ agreement, execution-noise share of the per-refit accuracy). See docs/NUMERICS.m
 
 ## Unsupported parts
 
-These reported analyses have no workflow here. The manuscript states their numbers from the original
-analysis outputs.
+The workflows below have no command here or have remaining scope limits. The manuscript states their numbers from the
+original analysis outputs (see PROVENANCE.md for exact real-data parity scope).
 
-| Analysis | Reason |
+| Analysis | Status / reason |
 |---|---|
-| Exact-count flips on a weak leak (cancellation check) | `refits-lowdose --module F4` and `cancellation`; parity with the archived aggregates not verified (the historical run saved no units) |
-| Thinning analyses and fold-coupling controls of the DEAP networks | not ported (exploratory) |
-| Neighbour-label and blocked-reference analyses | `neighbour-labels` and `blocked-reference` (equal to the historical code on synthetic inputs; real-data parity not verified: the historical inputs are private units of nine directories and the historical Lee2019 store, see the store-builder row); the label-sequence aggregate, which never had a committed producer, has a re-derived recipe (`label-sequence`) |
-| DEAP decomposition and leave-one-trial-out reference (reference dependence) | not ported (GPU, exploratory) |
-| Recomputations, decision-flag extraction and ordering audit of the earlier analyses | not ported (audit tooling) |
-| Blind-spot duplicates pilot | not ported (exploratory) |
-| Pilot aggregate analysis (Lee2019, 14 participants) | `pilot` ports the cited `cells` block (equal to the historical code on synthetic units; the archived pilot units are private, so real-data parity is not verified); recovery, ranking and multi-dose blocks not ported. The first pilot's aggregate was written by an uncommitted version of the historical analyser. |
-| Cross-variant decision-flag count of the estimator sensitivity analysis | `decision-flags` (per-variant outputs from `recovery --variant`); recount of the archived aggregate verified (9 of 128) |
-| Data-integrity rebuild (window store rebuilt and compared) | `build-store`, then `compare-stores` (meta equality and the EEG/covariance tolerance tiers, counts only); the raw-file digest and duplicate-window stages are not included (they need identifying digests) and the stream re-derivation of stored units is not a command |
-| HS-Stroke store builder | not ported (built by earlier code of the related study); the copies workflow takes a prepared store (UNIT_LAYOUT.md) |
-| Whole-trial 4-s Lee2019 covariance store used by the label-free case | `build-store --cohort lee2019 --recipe historical` (c3/); bitwise equal to the historical builder on synthetic MAT files; not compared with the historical store on the real files |
-| Lee2019 historical store builder differences | `build-store --cohort lee2019 --recipe historical` ports the earlier builder (6 windows, `session`, historical OAS summation order); its raw-file SHA-256 and duplicate-window audits are not included (they need identifying hashes) |
-| Figures and manuscript tables | generated tables and all figures: `make-displays` (section 9); tables typed by hand in the manuscript source are not generated |
+| Exact-count flips on a weak leak (cancellation check, F4) | **Supported and verified:** `refits-lowdose --module F4` and `cancellation`; full CPU reruns from historical stores matched archived aggregates to `6.94e-18` (Dreyer2023, 83) and `3.47e-18` (Lee2019, 54). |
+| Thinning analyses and fold-coupling controls (R19-G, C2S) | **Analysis ported and verified:** `thinning-analyse` and `thinning-c2s` (`<= 1.11e-16` on all 6 mounted unit sets); training runners are not ported (exploratory; historical GPU runs were non-deterministic). |
+| Neighbour-label, blocked-reference and label-sequence analyses | **Supported:** `neighbour-labels` (7/9 mounted dirs verified `<= 1.39e-17`; 2 Lee2019 network dirs unmounted), `blocked-reference` (Dreyer2023 & Lee2019 CPU reruns verified `<= 1.11e-16`), `label-sequence` (re-derived; means, expected-shuffled and 95 % *t*-intervals match to `0.0`, original producer script never committed). |
+| DEAP decomposition (R20-X) and LOTO reference (R20-Y) | **Supported:** `deap-decompose-analyse` (404 leaves, `0.0`) and `deap-loto-analyse` (114 leaves, `0.0`) verified on the 32 mounted units; `deap-decompose-run` and `deap-loto-run` ported with `--numerics` (tested synthetically; raw DEAP requires EULA and legacy GPU training is not bit-reproducible). |
+| F2 data-size ablation (0.25 / 0.50 fractions) | Not exposed as a standalone CLI flag on `recovery --kind lowdose` (internal `recovery.f_cells` and `ra.census_parts` verified against the 16 archived F2 census rows and the `0.011237 pp` RA-4 cell on `f2_dreyer2023_025`). |
+| Historical blanket 50-hour D+ GPU campaign | Not executed by default: `numerics-rerun` defaults to dry-run (555-row matrix exact) and refuses blanket execution; `numerics-gates` (exact) and `numerics-analyse` (R0 replay 180/180 rows, `0.0`) are ported. |
+| Recomputations and ordering audit of the earlier analyses | Not ported (internal audit tooling); `decision-flags` covers the 9/128 cross-variant recount. |
+| Blind-spot duplicates pilot | Not ported (exploratory). |
+| Pilot aggregate analysis (Lee2019, 14 participants) | **Supported:** `pilot` emits cited `cells` (`<= 1.11e-16` on v1 and v2); `pilot --full` adds `recovery`, `recovery_multi_dose`, `ranking` and `beta_by_dose` matching committed v2 (24,255 leaves `<= 4.44e-16`; 14,349 shared v1 leaves `<= 2.22e-16`; v1 writer was an uncommitted earlier revision lacking 183 keys). |
+| Cross-variant decision-flag count (E2, 9 of 128) | **Supported:** `decision-flags` + `recovery --variant ARMS_C`; 98/98 recovery flags across 9 mounted studies verified exact (8 changed: 6 + 2); 30 flags (1 changed) in `R19A_lee2019` unmounted in verification environment (128 total, 9 changed verified from archived aggregate). |
+| Data-integrity rebuild (E4) | **Supported:** `build-store`, `compare-stores`, `integrity-raw` (E4-0..E4-4 local-only, 516 GDFs verified, 0 digests in `--out`), and `integrity-units` (E4-8/9, 7 Dreyer2023 stores + 2 F4 stores all equal). |
+| HS-Stroke store builder | **Supported:** `build-store --cohort hsstroke` (clean-room; 14 participants, 278 sessions, 57,902 instances, 23,382 distinct waveforms, `covs.npy` and `eeg.npy` verified bitwise exact against archived G2). |
+| Lee2019 historical store builder (`c3` and `c4`) | **Supported:** `build-store --cohort lee2019 --recipe historical` verified bitwise exact (`T0` 100 %) on all 54 real participants; raw-file SHA-256 and duplicate-window audits are not ported for Lee2019 (only Dreyer2023 via `integrity-raw`). |
+| Figures and manuscript tables | **Supported:** `make-displays` (`--archive` or `--inputs-dir`, 41/41 verified); inline hand-typed tables (`tab:motivation`, `tab:status`) are verified via `verify-inline-tables` (24/24) rather than regenerated. Cohort-level aggregates are not shipped pending owner decision OD-4. |

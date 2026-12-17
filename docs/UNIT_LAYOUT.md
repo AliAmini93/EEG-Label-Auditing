@@ -12,12 +12,18 @@
 
 Other stores:
 
-* `refits-copies` (natural exact copies):
+* `refits-copies` (natural exact copies; built by `build-store --cohort hsstroke`):
   * `instances.npz`, row-aligned: `participant`; `label` in {1, 2}; `waveform`, the global index of the row's
-    waveform (rows with byte-identical signals share it; copies of one waveform must carry the same label);
+    waveform (rows with byte-identical signals share it; copies of one waveform must carry the same label); plus
+    `session`, `file_run`, `idx_in_file`, `canonical` and `b_trial_id`;
   * `covs.npy`, **not row-aligned**: shape (n_waveforms, C, C), one 8-30 Hz covariance per distinct waveform, indexed
     by the global waveform index (`covs[waveform[row]]` is the covariance of a row). A row-aligned file would be
-    indexed wrongly without an error, so check the shape before running.
+    indexed wrongly without an error, so check the shape before running;
+  * `eeg.npy`, **not row-aligned**: shape (n_waveforms, C, 512) float32, 4-40 Hz decimated to 128 Hz;
+  * `distinct.npz`: waveform-aligned `participant`, `session`, `origin_run`, `label`, `multiplicity` (plus `v3_idx`
+    when `--v3` is supplied). Trial-waveform SHA-256 hashes and source participant strings are omitted from default
+    outputs; `--write-private-hashes` stores hashes inside `distinct.npz` (mode `0600`; keep strictly outside version
+    control).
 * `label-free`: `meta.npz` (`participant` or `subject`, `label`, `session`) and `covs.npy` with one covariance per
   trial (row-aligned).
 
