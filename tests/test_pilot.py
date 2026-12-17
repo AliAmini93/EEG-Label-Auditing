@@ -33,6 +33,15 @@ def test_pilot_chain(tmp_path):
     assert s["reference_cells"] == 6 and 0 <= s["reference_tau_negative"] <= 6
     c = out["cells"]["G500|MDM|0.1"]
     assert c["tau_positive"] + (3 - c["tau_positive"]) == 3 and set(c["tau"]) >= {"mean", "lo", "hi"}
+    assert "recovery" not in out
+
+    rf = run("pilot", "--units", tmp_path / "u", "--full", "--out", tmp_path / "p_full.json")
+    assert rf.returncode == 0, rf.stderr
+    full = json.loads((tmp_path / "p_full.json").read_text())
+    assert full["not_ported"] == [] and full["schema"] == "committed_pilot_v2"
+    assert set(full) >= {"cells", "recovery", "recovery_multi_dose", "ranking", "beta_by_dose"}
+    assert "W500|MDM|0.1" in full["recovery"] and "W500|MDM" in full["recovery_multi_dose"]
+    assert "W500|MDM" in full["beta_by_dose"]
 
 
 def test_pilot_refuses_mixed_layouts():
