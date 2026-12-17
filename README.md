@@ -73,8 +73,10 @@ matched-refit and external-recipe analyses, and to within 1e-9 for the recovery 
 `make-displays --archive <research archive> --out <folder>` regenerates the six figures and the main and
 supplementary tables of the manuscript from the archived cohort-level aggregates. It reads only the files listed in
 `src/eeg_label_auditing/displays/manifest.json` and checks their SHA-256. Every output is read back against its archived copy:
-tables and plotted data exactly, figures byte for byte. Tables typed by hand in the manuscript source are not
-generated. The research archive itself is private.
+tables and plotted data must be byte-equal. Figure files are compared byte for byte, but a difference fails the run
+only with `--strict`, because figure bytes depend on the matplotlib version and the fonts. With
+`--manuscript-readback`, any failed numerical check of the manuscript text fails the run. Tables typed by hand in
+the manuscript source are not generated. The research archive itself is private.
 
 ## Post-outcome sensitivity analyses
 

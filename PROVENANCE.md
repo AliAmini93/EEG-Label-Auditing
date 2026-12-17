@@ -77,12 +77,15 @@ Derivations:
   git blob, the SHA-256 of the vendored copy and the changes. Changes: git calls replaced by a recorded constant or a
   vendored reference file, and the interpreter path in usage text neutralised. Post-generation table edits made by
   hand in the archive are declared with their attribution in `displays/post_edits.json`.
-* **re-implemented from the archived analysis scripts, then checked against their aggregates**:
+* **re-implemented from the archived analysis scripts, then checked against their archived aggregates**:
   * RA-1: `contrasts.py`, `contrast-table`, `recheck-contrasts`;
   * RA-2: `interval_rules.py`, `interval-rules`;
-  * RA-3 to RA-7: `ra.py`, `waveform-weighting`, `recovery --a0-clip/--census`,
-    `matched-analyse --sensitivity`, `compare-verdicts`, `estar-inventory`;
-  * the cross-variant decision flags: `decision-flags`.
+  * RA-7: `ra.inventory`, `estar-inventory`;
+  * the cross-variant decision flags: `decision-flags` (recount of the archived E2 aggregate; the ARMS_C side is
+    tested on synthetic units only).
+* **re-implemented from the archived analysis scripts, tested on synthetic units only** (their inputs are
+  participant-level units): RA-3 to RA-6 (`ra.py`, `waveform-weighting`, `recovery --a0-clip/--census`,
+  `matched-analyse --sensitivity`, `compare-verdicts`).
 * **ported verbatim**: the execution-noise share (`numerics_probe.noise_share`) of the R24D-1 v2 aggregate analysis.
 * **ported from the historical scripts, then checked against them on synthetic inputs only** (their real-data
   inputs are private units, stores or raw files):
@@ -106,6 +109,19 @@ Derivations:
 | RA-2 `interval-rules` on the archived aggregates | 68 of 68 cells equal to the archived sensitivity table |
 | RA-7 `estar-inventory` on the archived inventory | 64 rows (58 distinct + 6 nested) identical; summary keys equal |
 | `decision-flags` on the archived E2 aggregate and the 10 historical R aggregates | 9 changed decisions (7 met → not met, 2 not met → met) of 128, equal to the stored counts |
+
+Changed behaviour of existing commands (none changes a reported number):
+
+* New network training defaults to `--numerics deterministic_fp32` (proposed; owner decision pending).
+  `--numerics historical` reproduces the archived library defaults.
+* `--device auto` records its choice. An explicit `--device cuda` stops if CUDA is unavailable.
+* `external-recipe-run` without `--eligible` or `--participants` stops (exit code 1) instead of using all 86
+  participants with six runs.
+* Warnings: the blanket warning suppression was replaced by narrow filters for known harmless warnings. Other
+  warnings (for example SciPy precision messages on nearly identical values) are now shown.
+* Resuming: a parameter record without `numerics` counts as `historical`. `matched-network` no longer retrains
+  units written with other parameters silently; it stops, except for a different `--max-group`, which is recorded per
+  unit.
 
 Tested on synthetic units only: RA-3, RA-4, RA-5, RA-6, the ARMS_C side of `decision-flags`, `label-sequence`,
 `numerics-compare`, and the ports listed above. Their real-data inputs are participant-level units, which this package does not include and these

@@ -215,4 +215,4 @@ analysis outputs.
 | HS-Stroke store builder | not ported (built by earlier code of the related study); the copies workflow takes a prepared store (UNIT_LAYOUT.md) |
 | Whole-trial 4-s Lee2019 covariance store used by the label-free case | `build-store --cohort lee2019 --recipe historical` (c3/); bitwise equal to the historical builder on synthetic MAT files; not compared with the historical store on the real files |
 | Lee2019 historical store builder differences | `build-store --cohort lee2019 --recipe historical` ports the earlier builder (6 windows, `session`, historical OAS summation order); its raw-file SHA-256 and duplicate-window audits are not included (they need identifying hashes) |
-| Figures and manuscript tables | drawn in the manuscript repository from the aggregates, not here |
+| Figures and manuscript tables | generated tables and all figures: `make-displays` (section 9); tables typed by hand in the manuscript source are not generated |

@@ -9,8 +9,9 @@ re-runs both pipelines with --flips independently flipped test-label vectors (do
 [1941, participant, training session]) and counts changed predictions (expected: 0).
 
 Input store: meta.npz with participant (or subject), label in {1, 2} and session in {1, 2}, and covs.npy with one
-covariance matrix per trial (row-aligned). The reported run used 4-s whole-trial covariances of Lee2019; the builder
-of that historical store is not part of this package (see docs/WORKFLOWS.md, unsupported parts).
+covariance matrix per trial (row-aligned). The reported run used 4-s whole-trial covariances of Lee2019, which
+`build-store --cohort lee2019 --recipe historical` writes to c3/ (not compared with the historical store on the real
+files).
 """
 
 from __future__ import annotations

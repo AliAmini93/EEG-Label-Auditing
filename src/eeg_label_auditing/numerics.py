@@ -20,8 +20,9 @@ synthetic data and 83 Dreyer2023 participants): repeats at a fixed group layout 
 were bit-identical on synthetic data, and groups of 55 and mixed groups of 30 gave bit-identical models on the tested
 real-data routes. Groups of 110 and single models followed slightly different numerical paths on synthetic data, and
 deterministic kernels WITH TF32 departed clearly from both other modes. Nothing here proves invariance to the group
-size, the device, the driver or the library versions. Groups are never resized and no other device or profile is
-used as a fallback: an unsupported request stops the run.
+size, the device, the driver or the library versions. Groups are never resized. An explicitly requested device or
+profile is never replaced: an unsupported request stops the run. `--device auto` (the default) takes CUDA if it is
+available and otherwise the CPU, and records that choice and its reason in every receipt.
 
 Nothing in this module changes a statistic; it only sets and records process state. torch is imported lazily.
 """
@@ -189,7 +190,7 @@ def add_arguments(p, default: str = DEFAULT_NEW_TRAINING) -> None:
                    help=f"numerical profile (default {default}: deterministic FP32, proposed for new training; "
                         "the archived refits used 'historical' and every historical recipe names it)")
     p.add_argument("--device", default="auto",
-                   help="cpu, cuda, cuda:N or auto (auto records its choice; cuda stops if unavailable, no fallback)")
+                   help="cpu, cuda, cuda:N or auto (auto: CUDA if available, else the CPU, choice recorded; an explicit cuda stops if unavailable)")
 
 
 def setup(a) -> tuple:

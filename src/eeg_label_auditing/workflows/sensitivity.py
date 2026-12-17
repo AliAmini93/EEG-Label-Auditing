@@ -1,7 +1,7 @@
 """Post-outcome sensitivity analyses on cohort-level aggregates (RA-2 and the 9-of-128 flag count).
 
 interval-rules     RA-2: every interval-contradiction flag of the recovery studies under its per-study rule (Path A:
-                   Holm over cells and both sides, p < 0.05, network studies; Path B: min one-sided p < 0.025, DEAP,
+                   Holm over the decoders of one route and both sides, p < 0.05, network studies; Path B: min one-sided p < 0.025, DEAP,
                    HS-Stroke, low dose), under a uniform Path A or Path B, and per-side Holm. The stored per-study
                    flags stay primary; a uniform rule is a sensitivity analysis (owner decision open).
                    Input: recovery aggregates (recovery --kind network/segment/copies/lowdose) or an archive root.
@@ -19,7 +19,9 @@ label-sequence     R19-H: same-label share of the true labels at lags 1-4 within
                    producer was not preserved). Reads y and rec_run of unit files (participant level); writes cohort means.
 estar-inventory    RA-7: the 64-row E* inventory (58 distinct cells + 6 nested Lee2019 40-of-54 rows), each row checked
                    against its cohort-level source in an archive root.
-These analyses read cohort-level aggregates only. They were defined after the outcomes were known.
+interval-rules, contrast-table, recheck-contrasts, compare-verdicts, decision-flags and estar-inventory read
+cohort-level aggregates; waveform-weighting and label-sequence read participant-level unit files and write cohort-level
+aggregates. All were defined after the outcomes were known.
 """
 
 from __future__ import annotations

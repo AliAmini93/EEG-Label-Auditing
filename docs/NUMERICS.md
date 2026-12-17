@@ -17,8 +17,13 @@ Every command that trains a network (`refits-network`, `matched-network`, `refit
   run names it (docs/WORKFLOWS.md, configs/analysis_runs.json).
 - `deterministic_fp32` is the **proposed** default for new training. Owner decision O4 is still pending, and the profile
   describes no archived job.
-- `--device auto` records why it chose a device. `--device cuda` stops if CUDA is unavailable (exit code 4). There is
-  no fallback device or profile, and `--max-group` is never reduced silently.
+- `--device auto` (the default) takes CUDA if it is available and otherwise the CPU, and records the choice and why.
+  An explicit `--device cuda` stops if CUDA is unavailable (exit code 4). An explicitly requested device or profile is
+  never replaced, and `--max-group` is never reduced silently.
+- Resuming a run: `refits-network` and `refits-deap` refuse an output folder written with other parameters. A folder
+  written before profiles existed counts as `historical`. `matched-network` keeps completed units only if they were
+  written with the same parameters. A different `--max-group` is allowed and recorded per unit. Any other difference
+  stops the run, and no unit is retrained silently.
 - Each receipt records: the profile, the device choice, the torch/cuDNN/CUDA build, the driver, the device name and
   compute capability, the threads, every flag, the relevant environment variables, and each group layout (sizes, slots,
   SHA-256). It contains no data and no participant.
@@ -48,6 +53,6 @@ None of this proves a mechanism, or invariance to the group size, the device, th
 - `numerics-probe` checks whether sibling interventions in one grouped fit reach the target models, on synthetic data.
 - `numerics-compare` compares two executions of the same refits. It reports prediction agreement and the execution-noise
   share of the per-refit accuracy: rho, rho_mean and their maximum, with a participant bootstrap (seed 7121306), as in
-  the R24D-1 v2 diagnostic.
+  the R24D-1 v2 diagnostic. As in that analysis, its `refits` field counts participant × refit values.
 - The real-data orchestration of R24D-1 v2 is not a command here; see REMAINING_GAPS in the archive report. It needs
   private units, GPU reruns and the job matrix and gates of the archive.
