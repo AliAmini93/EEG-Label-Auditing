@@ -45,7 +45,14 @@ python -m eeg_label_auditing refits-lowdose --store stores/dreyer2023 --cohort d
 python -m eeg_label_auditing refits-lowdose --store stores/dreyer2023 --cohort dreyer2023 --module F3 --out units/f3_dreyer
 python -m eeg_label_auditing recovery --kind lowdose --units units/classical_dreyer --lowdose-units units/f1_dreyer \
     --exact-units units/f3_dreyer --out results/lowdose_dreyer.json
+python -m eeg_label_auditing refits-lowdose --store stores/dreyer2023 --cohort dreyer2023 --module F4 --out units/f4_dreyer
+python -m eeg_label_auditing cancellation --units units/f4_dreyer --cohort dreyer2023 --out results/f4_dreyer.json
 ```
+
+F3 (exact-count flips on G500, reference tau) and F4 (independent against exact-count flips on N2000/G2000, the
+cancellation check on a weak leak) are different analyses. The historical F4 run saved no units, so this F4
+workflow has been checked against the historical code on synthetic inputs only (flips identical, per-participant
+values identical, cohort aggregation within 1.4e-17); parity with the archived F4 aggregates needs a full rerun.
 
 ## 4. Networks (GPU recommended)
 
@@ -178,7 +185,7 @@ analysis outputs.
 
 | Analysis | Reason |
 |---|---|
-| Exact-count flips on a weak leak (cancellation check) | not ported |
+| Exact-count flips on a weak leak (cancellation check) | `refits-lowdose --module F4` and `cancellation`; parity with the archived aggregates not verified (the historical run saved no units) |
 | Thinning analyses and fold-coupling controls of the DEAP networks | not ported (exploratory) |
 | Neighbour-label and blocked-reference analyses | not ported (they rescore private units of nine directories and need the historical 2-s Lee2019 store); the label-sequence aggregate, which never had a committed producer, has a re-derived recipe (`label-sequence`; real-data parity not verified) |
 | DEAP decomposition and leave-one-trial-out reference (reference dependence) | not ported (GPU, exploratory) |

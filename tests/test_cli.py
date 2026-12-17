@@ -24,7 +24,7 @@ ORIGINAL = {"synthetic-demo", "newcombe", "eligibility", "build-store", "refits-
             "external-recipe-run", "external-recipe-analyse"}
 ADDED = {"interval-rules", "make-displays", "contrast-table", "recheck-contrasts", "waveform-weighting",
          "compare-verdicts", "estar-inventory", "decision-flags", "numerics-probe", "numerics-compare",
-         "label-sequence"}
+         "label-sequence", "cancellation"}
 
 
 def test_command_list():

@@ -4,8 +4,9 @@ refits-classical  covariance windows of Lee2019 or Dreyer2023; refit 0 unmodifie
                   whole trials (designs.label_runs, bernoulli_v2: doses 0.02 x 50, 0.05 x 20, 0.1 x 10, 0.2 x 10,
                   0.5 x 4; --refits keeps the first k refits of chosen doses); routes G500/W500, G1000/W1000,
                   G2000/N2000; Sin/Sout (TS+LR with supervised feature selection inside / outside the folds).
-refits-lowdose    the same pipelines at a low dose (0.0125 x 80, G500/W500) or with exact-count flips per class
-                  (0.05 x 20 and 0.5 x 4, G500), four decoders.
+refits-lowdose    the same pipelines at a low dose (F1: 0.0125 x 80, G500/W500), with exact-count flips per class (F3:
+                  0.05 x 20 and 0.5 x 4, G500), or independent against exact-count flips on G2000/N2000 (F4, the
+                  cancellation check; analysed by `cancellation`), four decoders.
 refits-network    EEG windows; grouped EEGNet-8,2 and ShallowConvNet (Adam 1e-3, batch 64, 100 epochs, final epoch,
                   seed 1805 + participant [+ offset]); final-epoch predictions and per-epoch predictions (bit-packed).
 Predictions are scored later against the TRUE label (scoring.unit_scores).
@@ -28,7 +29,8 @@ from ..data import stores
 
 PIPELINES = ("G500", "W500", "G1000", "W1000", "G2000", "N2000")
 LOWDOSE = {"F1": {"pipelines": ("G500", "W500"), "decoders": ("TSLR", "TSSVM", "MDM", "CSPLDA"), "flips": "f1"},
-           "F3": {"pipelines": ("G500",), "decoders": ("TSLR", "TSSVM", "MDM", "CSPLDA"), "flips": "f3"}}
+           "F3": {"pipelines": ("G500",), "decoders": ("TSLR", "TSSVM", "MDM", "CSPLDA"), "flips": "f3"},
+           "F4": {"pipelines": ("G2000", "N2000"), "decoders": ("TSLR", "TSSVM", "MDM", "CSPLDA"), "flips": "f4"}}
 
 
 def stage_ids(cohort: str, stage: str, ids: list[int]) -> list[int]:
@@ -67,9 +69,15 @@ def lowdose_participant(pid, store, module) -> dict:
     runtime.quiet_known_warnings()
     cfg = LOWDOSE[module]
     y, rec_run, covs = stores.load_participant(store, pid)
-    flip, dose = ds.f1_flips(y.size, pid) if cfg["flips"] == "f1" else ds.f3_flips(y, pid)
+    mode = None
+    if cfg["flips"] == "f4":
+        flip, dose, mode = ds.f4_flips(y, pid)
+    else:
+        flip, dose = ds.f1_flips(y.size, pid) if cfg["flips"] == "f1" else ds.f3_flips(y, pid)
     labels = ds.assigned_labels(y, flip)
     save = {"y": y.astype(np.int8), "rec_run": rec_run.astype(np.int8), "flip": flip, "dose": dose}
+    if mode is not None:
+        save["flip_mode"] = mode
     for tag in cfg["pipelines"]:
         trial, off, fold = ds.folds(tag, y, rec_run, pid)
         save[f"{tag}__trial"], save[f"{tag}__fold"] = trial.astype(np.int16), fold.astype(np.int8)
@@ -213,7 +221,7 @@ def add_parser(sub) -> None:
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--limit", type=int, default=0)
     p.set_defaults(func=run_classical)
-    p = sub.add_parser("refits-lowdose", help="low-dose (F1) or exact-count (F3) own-label refits (CPU)", description=__doc__, formatter_class=fmt)
+    p = sub.add_parser("refits-lowdose", help="low-dose (F1), exact-count (F3) or cancellation-check (F4) own-label refits (CPU)", description=__doc__, formatter_class=fmt)
     p.add_argument("--store", required=True)
     p.add_argument("--cohort", choices=("lee2019", "dreyer2023"), required=True, help="recorded in RUN_PARAMS.json; all participants of the store are used")
     p.add_argument("--module", choices=tuple(LOWDOSE), required=True)

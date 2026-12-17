@@ -96,6 +96,33 @@ def f3_flips(y: np.ndarray, participant: int) -> tuple[np.ndarray, np.ndarray]:
     return np.stack(flips), np.asarray(dose)
 
 
+F4_STREAM, F4_DOSES, F4_MODES = 1935, ((0.05, 20), (0.5, 4)), ("bernoulli", "exact")
+
+
+def f4_flips(y: np.ndarray, participant: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Cancellation check (exploratory, predictions declared before the historical run): refit 0, then the doses
+    0.05 x 20 and 0.5 x 4 with independent (Bernoulli) flips, then the same doses with exact-count flips (round(q n_c)
+    trials of each true class, over the whole participant). Stream [1935, participant, round(1e4 q), mode index].
+    Returns (flip, dose, mode) with mode -1 for refit 0, 0 Bernoulli, 1 exact count."""
+    y = np.asarray(y)
+    flips, dose, mode = [np.zeros(y.size, dtype=bool)], [0.0], [-1]
+    for m, name in enumerate(F4_MODES):
+        for q, n in F4_DOSES:
+            rng = np.random.default_rng([F4_STREAM, int(participant), int(round(q * 10000)), m])
+            if name == "bernoulli":
+                flips.extend(rng.random((n, y.size)) < q)
+            else:
+                for _ in range(n):
+                    f = np.zeros(y.size, dtype=bool)
+                    for c in (0, 1):
+                        idx = np.flatnonzero(y == c)
+                        f[rng.choice(idx, size=int(round(q * idx.size)), replace=False)] = True
+                    flips.append(f)
+            dose.extend([q] * n)
+            mode.extend([m] * n)
+    return np.stack(flips), np.asarray(dose), np.asarray(mode, dtype=np.int8)
+
+
 # ---------------------------------------------------------------------------------------- matched-refit streams
 def irl_flips(n_units: int, participant: int, rows: int) -> np.ndarray:
     """Independent q = 0.5 rows; the q = 0.5 rows of bernoulli_v2 (4) are its first rows."""
