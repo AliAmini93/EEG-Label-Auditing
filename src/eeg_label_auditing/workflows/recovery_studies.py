@@ -9,6 +9,9 @@ Sensitivity options (post-outcome; defaults reproduce the reported analyses): --
 rows of the unmodified refit instead of the flipped-arm rows (RA-4; compare the two outputs with compare-verdicts);
 --census TSV writes the edge-case census of every per-participant cell (RA-5: empty arms, too few refits, zero variance
 at 0 and 1e-12, undefined p counted as non-rejection or excluded).
+Note on separate sensitivity commands (see docs/WORKFLOWS.md): uniform interval-rule sensitivity (RA-2) is run via
+`interval-rules` (not a flag on `recovery`), and HS-Stroke waveform-level reweighting (RA-3) is run via
+`waveform-weighting`.
 """
 
 from __future__ import annotations

@@ -41,8 +41,8 @@ PROFILES = ("historical", "deterministic_fp32")
 DEFAULT_NEW_TRAINING = "deterministic_fp32"          # proposed default (owner decision O4 open); historical recipes name "historical"
 CUBLAS_WORKSPACE = ":4096:8"
 _CUBLAS_DETERMINISTIC = (":4096:8", ":16:8")
-ENV_KEYS = ("CUBLAS_WORKSPACE_CONFIG", "PYTORCH_CUDA_ALLOC_CONF", "CUDA_VISIBLE_DEVICES", "OMP_NUM_THREADS",
-            "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS")
+ENV_KEYS = ("CUBLAS_WORKSPACE_CONFIG", "PYTORCH_CUDA_ALLOC_CONF", "PYTORCH_ALLOC_CONF", "CUDA_VISIBLE_DEVICES",
+            "OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS")
 
 # Declared flag values per profile (None: not set by the profile; recorded only)
 DECLARED = {
