@@ -53,6 +53,34 @@ def test_refits_to_matched_analysis(chain):
         assert blk["primary"]["newcombe_method"] == 10
 
 
+def test_ra1_sensitivity_table_and_recheck(chain, tmp_path):
+    """RA-1 is added without changing any frozen family; its table rechecks from counts; a corrupted value is caught."""
+    base, sens = chain / "results" / "matched.json", tmp_path / "matched_ra1.json"
+    if not base.exists():
+        pytest.skip("needs test_refits_to_matched_analysis first")
+    r = run("matched-analyse", "--refits", chain / "units" / "classical", "--matched", chain / "units" / "matched",
+            "--sensitivity", "ra1", "--out", sens)
+    assert r.returncode == 0, r.stderr
+    a, b = json.loads(base.read_text()), json.loads(sens.read_text())
+    assert set(b) - set(a) == {"RA1_post_outcome"}
+    for k in a:
+        if k != "compute":
+            assert a[k] == b[k], k                                   # frozen families and tables unchanged
+    fam = b["RA1_post_outcome"]["family"]
+    assert fam["m"] == len(fam["contrasts"]) and all(k.endswith("LD_HTc-IRL") for k in fam["contrasts"])
+    r = run("contrast-table", "--analysis", sens, "--out", tmp_path / "t")
+    assert r.returncode == 0, r.stderr
+    rows = units.read_tsv(tmp_path / "t" / "RA1_contrasts.tsv")
+    assert {x["family"] for x in rows} == {"RA-1 (post-outcome): LD-HTc vs IRL-rho", "E1-P (frozen primary): LD-RR vs IRL-rho",
+                                           "S8 (frozen secondary): LD-HTc vs IRL-HTc"}
+    r = run("recheck-contrasts", "--table", tmp_path / "t" / "RA1_contrasts.tsv", "--out", tmp_path / "c")
+    assert r.returncode == 0, r.stdout + r.stderr
+    rows[0]["m10_hi_A_minus_B"] = repr(float(rows[0]["m10_hi_A_minus_B"]) + 1e-6)          # negative control
+    units.atomic_tsv(tmp_path / "bad.tsv", rows)
+    r = run("recheck-contrasts", "--table", tmp_path / "bad.tsv", "--out", tmp_path / "c2")
+    assert r.returncode == 5 and "1 mismatches" in r.stdout
+
+
 def test_parameter_lock(chain):
     r = run("refits-classical", "--store", chain / "store", "--cohort", "dreyer2023", "--stage", "all", "--decoders", "TSLR",
             "--out", chain / "units" / "classical")

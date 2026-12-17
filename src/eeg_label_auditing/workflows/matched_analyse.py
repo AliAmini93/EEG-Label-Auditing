@@ -12,6 +12,8 @@ score difference <= 1e-5); the network LD source per network is 'stored' if the 
 with the stored ones (EEGNet >= 0.99, ShallowConvNet >= 0.98 for every route), else 'refit' (needs --arms ld10).
 Primary family: N2000, k = 10, LD against IRL and PERM-F, Holm over 14 McNemar p values; paired difference interval
 Newcombe (1998) method 10 (matched.paired; --newcombe-method 8 reproduces the legacy interval of the first analysis).
+--sensitivity ra1 adds the post-outcome RA-1 family (LD scored with HTc against IRL with rho, Holm over 7) and the E1-P
+LD-IRL p values adjusted within those 7 (descriptive); `contrast-table` turns the output into the RA-1 table.
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .. import contrasts
 from .. import designs as sd
 from .. import matched as e1
 from .. import runtime, scoring, stats, units
@@ -417,7 +420,7 @@ def _paired(da, db) -> dict:
     return e1.paired(da, db, method=METHOD)
 
 
-def analyse(ld_source: dict | None = None, parity_gate: bool = True) -> dict:
+def analyse(ld_source: dict | None = None, parity_gate: bool = True, sensitivity: tuple = ()) -> dict:
     runtime.quiet_known_warnings()
     clock = runtime.Clock()
     par = {"classical": parity_classical()}
@@ -448,6 +451,13 @@ def analyse(ld_source: dict | None = None, parity_gate: bool = True) -> dict:
     s8 = [("classical", "N2000", "G2000", d, "LD_HTc", "IRL_HTc") for d in FIVE] + \
          ([("network", "N2000", "G2000", n, "LD_HTc", "IRL_HTc") for n in NETS] if net_ids else [])
     res["S8_common_statistic_HTc_k10"] = family(parts, s8, 10, f"S8: LD and IRL with per-run HTc(c_i), same rule; N2000 k = 10, Holm over {len(s8)}")
+    if "ra1" in sensitivity:                       # post-outcome sensitivity family; the frozen families above are unchanged
+        ra1 = contrasts.ra1_items(bool(net_ids))
+        e1p_irl = {k: b["primary"]["mcnemar_p"] for k, b in res["E1_P_primary_k10"]["contrasts"].items() if k.endswith("LD-IRL")}
+        res["RA1_post_outcome"] = {
+            "label": "RA-1 (defined after the outcomes): LD scored with per-run HTc against IRL with native rho; not a frozen family",
+            "family": family(parts, ra1, 10, f"RA-1: LD (per-run HTc, baseline A0) vs IRL (native rho); N2000 k = 10, Holm over {len(ra1)}"),
+            "E1P_LD_IRL_holm_within_7_descriptive": stats.holm(e1p_irl)}
     for pid, per in parts.items():
         for fam, path_map, decs in (("classical", CLASSICAL, None), ("network", NETWORK, NETS)):
             for path, ref in path_map.items():
@@ -507,6 +517,8 @@ def add_parser(sub) -> None:
                    help="paired interval: 10 (default) or 8 (legacy interval of the first analysis)")
     p.add_argument("--ld-source", default="", help='override, e.g. "EEGNet=stored,Shallow=refit"')
     p.add_argument("--no-parity-gate", action="store_true")
+    p.add_argument("--sensitivity", nargs="+", choices=("ra1",), default=(),
+                   help="add post-outcome sensitivity families: ra1 = LD-HTc vs IRL-rho (RA-1); frozen families are unchanged")
     p.add_argument("--out", required=True, help="output JSON (cohort aggregates)")
     p.set_defaults(func=run)
 
@@ -517,7 +529,7 @@ def run(a) -> int:
     DIRS.clear()
     DIRS.update({k: getattr(a, k) for k in KEYS if getattr(a, k)})
     ld = dict(x.split("=") for x in a.ld_source.split(",")) if a.ld_source else None
-    res = analyse(ld, not a.no_parity_gate)
+    res = analyse(ld, not a.no_parity_gate, tuple(a.sensitivity))
     units.atomic_json(a.out, res)
     for key, blk in res["E1_P_primary_k10"]["contrasts"].items():
         print(f"{key}: diff {blk['primary']['diff']:+.3f} {blk['primary']['newcombe95']} Holm {blk['holm_p']:.3g} -> {blk['classification']}"
