@@ -13,6 +13,8 @@ waveform-weighting RA-3: HS-Stroke waveform-flip cells weighted by row (historic
                    declared A0 clip counts; reads copies units (participant level, private); writes cohort aggregates.
 compare-verdicts   RA-4: boolean decisions and E* errors of two outputs of one analysis, e.g. recovery with
                    --a0-clip n_conf (historical) and --a0-clip n0.
+decision-flags     E2: every decision of recovery outputs under the reported variant (R) and an alternative (e.g.
+                   recovery --variant ARMS_C), counted per study ("9 of 128"); or recounted from an archived E2 aggregate.
 estar-inventory    RA-7: the 64-row E* inventory (58 distinct cells + 6 nested Lee2019 40-of-54 rows), each row checked
                    against its cohort-level source in an archive root.
 These analyses read cohort-level aggregates only. They were defined after the outcomes were known.
@@ -141,6 +143,33 @@ def run_estar_inventory(a) -> int:
     return 0 if ok else 5
 
 
+def run_decision_flags(a) -> int:
+    if bool(a.study) == bool(a.e2_archive):
+        raise SystemExit("give either --study LABEL=KIND:BASE[,ALT] ... or --e2-archive PATH")
+    if a.e2_archive:
+        rows, summary = ra.decision_flags_from_e2(json.loads(Path(a.e2_archive).read_text(encoding="utf-8")))
+    else:
+        st = {}
+        for s in a.study:
+            try:
+                lab, rest = s.split("=", 1)
+                kind, paths = rest.split(":", 1)
+            except ValueError:
+                raise SystemExit(f"--study {s!r}: expected LABEL=KIND:BASE[,ALT]") from None
+            ps = paths.split(",")
+            for x in ps:
+                if not Path(x).is_file():
+                    raise FileNotFoundError(x)
+            load = lambda x: json.loads(Path(x).read_text(encoding="utf-8"))                                  # noqa: E731
+            st[lab] = (kind, load(ps[0]), load(ps[1]) if len(ps) > 1 else None)
+        rows, summary = ra.decision_flags(st)
+    out = Path(a.out)
+    units.atomic_tsv(out / "DECISION_FLAGS.tsv", rows, ("decisions are sub-criteria of shared cells, not independent findings",))
+    units.atomic_json(out / "DECISION_FLAGS_SUMMARY.json", summary)
+    print(f"recovery decisions changed: {summary['recovery_changed']} {summary['recovery_changed_by_direction']}")
+    return 0
+
+
 def add_parser(sub) -> None:
     fmt = argparse.RawDescriptionHelpFormatter
     p = sub.add_parser("interval-rules", help="RA-2: interval-contradiction flags under per-study and uniform rules (aggregates)",
@@ -180,3 +209,10 @@ def add_parser(sub) -> None:
     p.add_argument("--tolerance", type=float, default=1e-9)
     p.add_argument("--out", required=True)
     p.set_defaults(func=run_estar_inventory)
+    p = sub.add_parser("decision-flags", help="E2: decisions of recovery outputs under two estimator variants (the 9-of-128 count)",
+                       description=__doc__, formatter_class=fmt)
+    p.add_argument("--study", nargs="+", default=None, metavar="LABEL=KIND:BASE[,ALT]",
+                   help="recovery outputs; KIND in classical, network, segment, copies, lowdose; BASE = variant R, ALT = e.g. ARMS_C")
+    p.add_argument("--e2-archive", default=None, help="archived E2 sensitivity aggregate (recount of its recovery decisions)")
+    p.add_argument("--out", required=True)
+    p.set_defaults(func=run_decision_flags)

@@ -11,6 +11,8 @@ RA-5  census of edge cases: empty-arm refits, too few refits, zero-variance deci
 RA-6  network parity agreement by realised group size (max_group stratum of the stored units); descriptive only.
 RA-7  the E* inventory: 64 rows = 58 distinct cells + 6 nested Lee2019 40-of-54 rows; each row checked against its
       cohort-level source.
+E2    decision flags across estimator variants (the "9 of 128" count): every recovery-kind decision of a study under the
+      reported variant R and under ARMS_C (centred-HT arm means), counted per study (decision_flags).
 """
 
 from __future__ import annotations
@@ -383,3 +385,66 @@ def inventory(inv: list[dict], root: str | Path, tol: float = 1e-9) -> tuple[lis
                "rows_with_interval_entirely_below_0": int((hi < 0).sum()), "rows_with_interval_entirely_above_0": int((lo > 0).sum()),
                "identity_dominated_rows": int(sum("identity-dominated" in r["quantity"] for r in inv))}
     return rows, summary
+
+
+# ======================================================================================== E2: decision flags
+def decisions(kind: str, res: dict) -> dict:
+    """Decision extractor of one recovery output (recovery --kind KIND): key -> (decision kind, value)."""
+    if kind == "classical":
+        return es.classical_decisions(res)
+    if kind == "network":
+        return es.network_decisions(res["all"], res["per_epoch"])
+    if kind == "segment":
+        return es.c_decisions(res)
+    if kind == "copies":
+        return es.d_decisions(res)
+    if kind == "lowdose":
+        return es.f_decisions(res.get("F1_low_dose"), res.get("F3_exact_count_flips"))
+    raise ValueError(f"unknown kind {kind!r}")
+
+
+def decision_flags(studies: dict) -> tuple[list[dict], dict]:
+    """studies: label -> (kind, base output, alternative output or None). Rows: every decision; counts per study and kind."""
+    rows, counts = [], {}
+    for lab, (kind, base, alt) in studies.items():
+        db = decisions(kind, base)
+        da = decisions(kind, alt) if alt is not None else None
+        c = counts.setdefault(lab, {})
+        for k, (kd, v) in db.items():
+            r = {"study": lab, "decision": k, "kind": kd, "base": v}
+            c[f"{kd}_decisions"] = c.get(f"{kd}_decisions", 0) + 1
+            if da is not None:
+                w = da.get(k, (kd, None))[1]
+                ch = bool(isinstance(v, bool) and isinstance(w, bool) and v != w)
+                r.update({"alternative": w, "changed": ch,
+                          "direction": ("met -> not met" if v else "not met -> met") if ch else ""})
+                c[f"{kd}_changed"] = c.get(f"{kd}_changed", 0) + ch
+            rows.append(r)
+    tot = {}
+    for c in counts.values():
+        for k, v in c.items():
+            tot[k] = tot.get(k, 0) + v
+    ch = [r for r in rows if r.get("changed") and r["kind"] == "recovery"]
+    return rows, {"per_study": counts, "totals": tot, "recovery_changed": len(ch),
+                  "recovery_changed_by_direction": {d: sum(r["direction"] == d for r in ch) for d in ("met -> not met", "not met -> met")},
+                  "note": "decisions are sub-criteria of shared cells, not independent models or findings"}
+
+
+def decision_flags_from_e2(e2: dict) -> tuple[list[dict], dict]:
+    """Recount the recovery decisions and their ARMS_C changes from an archived E2 sensitivity aggregate."""
+    rows, per = [], {}
+    for lab, s in e2["studies"].items():
+        n = ch = 0
+        for k, v in s["decisions"].items():
+            if v.get("kind") != "recovery":
+                continue
+            n += 1
+            ch += bool(v["changed"])
+            rows.append({"study": lab, "decision": k, "kind": "recovery", "base": v["R"], "alternative": v["ARMS_C"], "changed": bool(v["changed"]),
+                         "direction": ("met -> not met" if v["R"] else "not met -> met") if v["changed"] else ""})
+        per[lab] = {"recovery_decisions": n, "recovery_changed": ch, "stored_counts": {k: s["counts"].get(k) for k in ("recovery_verdicts", "recovery_changed_ARMS_C")}}
+    c = [r for r in rows if r["changed"]]
+    return rows, {"per_study": per, "recovery_decisions": len(rows), "recovery_changed": len(c),
+                  "recovery_changed_by_direction": {d: sum(r["direction"] == d for r in c) for d in ("met -> not met", "not met -> met")},
+                  "equal_to_stored_counts": all(v["recovery_decisions"] == v["stored_counts"]["recovery_verdicts"] and
+                                                v["recovery_changed"] == v["stored_counts"]["recovery_changed_ARMS_C"] for v in per.values())}

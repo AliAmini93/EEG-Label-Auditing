@@ -100,6 +100,18 @@ def test_ra4_ra5_recovery_options(chain, tmp_path):
     assert json.loads((tmp_path / "cv" / "VERDICTS_SUMMARY.json").read_text())["boolean_leaves_compared"] > 0
 
 
+def test_decision_flags_between_variants(chain, tmp_path):
+    u = chain / "units" / "classical"
+    for v in ("R", "ARMS_C"):
+        assert run("recovery", "--kind", "classical", "--units", u, "--variant", v, "--out", tmp_path / f"{v}.json").returncode == 0
+    r = run("decision-flags", "--study", f"syn=classical:{tmp_path / 'R.json'},{tmp_path / 'ARMS_C.json'}", "--out", tmp_path / "df")
+    assert r.returncode == 0, r.stderr
+    s = json.loads((tmp_path / "df" / "DECISION_FLAGS_SUMMARY.json").read_text())
+    assert s["per_study"]["syn"]["recovery_decisions"] > 0
+    r = run("decision-flags", "--study", f"syn=classical:{tmp_path / 'R.json'},{tmp_path / 'R.json'}", "--out", tmp_path / "same")
+    assert json.loads((tmp_path / "same" / "DECISION_FLAGS_SUMMARY.json").read_text())["recovery_changed"] == 0   # negative control
+
+
 def test_ra5_matched_census(chain, tmp_path):
     base = chain / "results" / "matched.json"
     if not base.exists():
