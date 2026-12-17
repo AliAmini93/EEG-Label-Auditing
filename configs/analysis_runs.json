@@ -1,5 +1,5 @@
 {
- "about": "Parameters of the analysis runs reported in the accompanying manuscript (in preparation), per analysis. Commands and order: docs/WORKFLOWS.md. The protocol constants (seeded streams, doses, folds, routes) live in the code and are listed here for reference; changing a value here changes nothing.",
+ "about": "Parameters of the analysis runs reported in the accompanying manuscript, per analysis. Commands and order: docs/WORKFLOWS.md. The protocol constants (seeded streams, doses, folds, routes) live in the code and are listed here for reference; changing a value here changes nothing.",
  "streams": {
   "folds": "[1801, participant, n_offsets, unit] (designs.folds)",
   "bernoulli_flips": "[1802, participant, round(100 q)] (designs.label_runs, scheme bernoulli_v2)",

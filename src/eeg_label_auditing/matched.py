@@ -78,7 +78,7 @@ def paired(da: list[bool], db: list[bool], seed: int = 2104, method: int = 10) -
 
 
 def guard(decs: list[dict]) -> dict:
-    """Guard on a leak-free reference cell: false-rejection rate (CP 95 %) and the null-statistic mean (95 % t)."""
+    """Guard on a reference cell (a route without the own-label path under test): false-rejection rate (CP 95 %) and the null-statistic mean (95 % t)."""
     det = cohort_detection(decs)
     nul = cohort_null(decs)
     failed = bool(det["cp95"][0] > 0.05 or not (nul["lo"] <= 0.0 <= nul["hi"]))

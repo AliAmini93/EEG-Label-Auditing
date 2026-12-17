@@ -6,7 +6,7 @@ samples shared between training and test windows, can create such dependence; a 
 identify the route or measure score inflation. Recovery estimators then try to estimate, from the same refits, the
 score of a specified reference pipeline (not a leak-free or generalisation accuracy).
 
-**Status: private, pre-publication; not peer reviewed.** This repository has no public release, no DOI and no
+**Status: private, pre-publication.** This repository has no public release, no DOI and no
 licence yet (see [Licensing](#licensing)).
 
 ## What is here

@@ -1,5 +1,5 @@
-# 232 paired contrasts of the reported matched-refit comparison (cohort-level counts; Dreyer2023; manuscript in preparation). Intervals: legacy method 8
-# (as first computed, unpublished) and method 10 (the correction); classifications with the same Holm p values and guards.
+# 232 paired contrasts of the reported matched-refit comparison (cohort-level counts; Dreyer2023). Intervals: legacy method 8
+# (as first computed) and method 10 (the correction); classifications with the same Holm p values and guards.
 interval_id	n	both	A_only	B_only	neither	legacy_m8_lo_A_minus_B	legacy_m8_hi_A_minus_B	m10_v1_lo_A_minus_B	m10_v1_hi_A_minus_B	interval_changed	holm_p	guard_A_failed	guard_B_failed	classification_legacy_recomputed	classification_m10_v1	classification_changed
 E1-P|classical|N2000|MDM|LD-IRL|primary	83	5	9	36	33	-0.4560640364403355	-0.17552553852168393	-0.4560640364403355	-0.17552553852168393	False	0.0007889595894994272	False	False	B detects more participants	B detects more participants	False
 E1-P|classical|N2000|MDM|LD-IRL|bound	83	5	9	36	33	-0.4560640364403355	-0.17552553852168393	-0.4560640364403355	-0.17552553852168393	False	0.0007889595894994272	False	False	B detects more participants	B detects more participants	False

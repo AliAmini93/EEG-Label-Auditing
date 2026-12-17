@@ -4,7 +4,8 @@ Code-only tests: no data file, no model, no simulation. The integer enumeration 
 check over all 2x2 tables with n <= 40 and with n = 83; it estimates nothing.
 
 Tolerances, declared before the first run and never relaxed:
-  TOL_REF       = 1e-12  float64 result vs an independent 50-digit Decimal reference (bisection roots)
+  TOL_REF       = 1e-12  float64 result vs a separately written 50-digit Decimal reference (bisection roots;
+                       written in the same workflow as the code, so not an independent check)
   TOL_IDENTITY  = 1e-12  algebraic identities whose float operation order differs (A/B swap, bounds)
   exact (0.0)          legacy reproduction of the first-analysis helper; method 10 == method 8 when no correction
                        applies; containment lo <= diff <= hi; method-10 interval contains the method-8 interval
@@ -63,7 +64,7 @@ def printed_tol(cells, method, end):
     return 0.05 if (cells, method, end) in ONE_DECIMAL else 0.5e-4
 
 
-# ============================================================================ independent reference (Decimal)
+# ================================================== separately written reference (Decimal; same workflow, not independent)
 # newcombe_reference_decimal.py: written from the article text (bisection roots, 50 digits).
 from newcombe_reference_decimal import newcombe_ref  # noqa: E402
 
@@ -100,7 +101,8 @@ def test_table_iii_method8(row):
 @pytest.mark.parametrize("row", TABLE_III, ids=[str(r[0]) for r in TABLE_III])
 def test_table_iii_legacy_helper_is_method8(row):
     """The unmodified legacy helper itself (not only this module) reproduces the printed method-8 limits.
-    Table III totals lie outside the bitwise enumeration (n <= 40 and n = 83), so this is checked directly."""
+    Most Table III totals lie outside the bitwise enumeration (n <= 40 and n = 83); rows (0, 29, 1, 0) and (0, 30, 0, 0)
+    have n = 30 and are inside it. Every row is checked directly here."""
     cells, m8 = row[0], row[1]
     r = legacy.method8_legacy(*cells)
     for end, key in enumerate(("lo", "hi")):
@@ -152,20 +154,20 @@ def test_no_accidental_method9():
     assert distinct == 18          # all 18 rows print method-9 limits distinct from method 10
 
 
-# ============================================================================ independent reference
+# ============================================================================ Decimal reference
 REF_CASES = [r[0] for r in TABLE_III] + [(1, 1, 7, 12), (0, 0, 0, 83), (83, 0, 0, 0), (0, 83, 0, 0), (0, 0, 83, 0),
                                          (40, 0, 0, 43), (10, 30, 1, 42), (3, 20, 2, 58), (1, 0, 0, 0), (0, 1, 0, 0)]
 
 
 @pytest.mark.parametrize("cells", REF_CASES, ids=[str(c) for c in REF_CASES])
 @pytest.mark.parametrize("method", [8, 10])
-def test_matches_independent_decimal_reference(cells, method):
+def test_matches_decimal_reference(cells, method):
     r = nm.interval(*cells, method=method)
     lo, hi, phi = newcombe_ref(*cells, method)
     assert abs(r["lo"] - lo) <= TOL_REF and abs(r["hi"] - hi) <= TOL_REF and abs(r["phi"] - phi) <= TOL_REF
 
 
-def test_independent_reference_small_enumeration():
+def test_decimal_reference_small_enumeration():
     """All tables with 1 <= n <= 10 (1000 tables), both methods, against the Decimal reference."""
     worst = 0.0
     for n in range(1, 11):

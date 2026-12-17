@@ -595,7 +595,7 @@ def _os(x):
 
 
 def leaky_cell(cs: list[dict], refs: list[dict]) -> dict:
-    """Segment-level / natural-copy leaky cell against its leak-free counterpart (lists aligned by participant)."""
+    """Segment-level / natural-copy leaky cell against its reference counterpart, the route without the declared own-label path (lists aligned by participant)."""
     n = len(cs)
     ref, ref_q = np.array([r["a0"] for r in refs]), np.array([r["a_all"] for r in refs])
     a0, tau = np.array([c["a0"] for c in cs]), np.array([c["tau"] for c in cs])

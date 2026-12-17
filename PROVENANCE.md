@@ -47,7 +47,7 @@ separately.
 | Matched-refit analysis from the stored units, method 8 vs the stored first-analysis output | 27,905 leaves | all equal, except the one reworded title |
 | Same, method 10 vs the corrected interval table | 232 intervals | limits equal (difference 0), Holm p and classes equal; 76 widened, 0 classes changed |
 | Recovery analyses from the stored units vs the original module | 10 studies x 4 estimator variants | all leaves equal |
-| Recovery analyses (reported variant) vs the stored historical aggregates | 10 studies, 11,407 leaves | within 1e-9 (largest difference 4.5e-13) |
+| Recovery analyses (reported variant) vs the stored historical aggregates | 10 studies, 11,407 leaves | within 1e-9 (largest difference 4.547e-13) |
 | External-recipe analysis from the stored units vs the stored output | 145 leaves | all equal |
 
 Shipped tests (`tests/`): unit tests of the statistics, designs, scoring and networks; regression pins for the 232
@@ -56,7 +56,10 @@ chains (refits → recovery; refits → matched arms → matched-refit analysis;
 with spaces). The fixture's intervals come from the research analysis, whose arithmetic this package ports. The tests
 therefore pin the port to those values: a regression check, not an independent validation.
 
-Not re-run: the refit and fitting stages on real data (decoder and network training), the data readers on the raw
-data, and the store builders. Network predictions are not expected to be bit-identical across devices, library
-versions or model groupings. With several CPU threads, the grouped-network invariance fixture differs from the
-one-at-a-time fit by up to about 7e-4 (tests run single-threaded).
+Not re-run with this package: the refit and fitting stages on real data (decoder and network training), the data
+readers on the raw data, and the store builders. Network predictions are not expected to be bit-identical across
+devices, library versions, kernels, TF32 settings or model groupings. With ten CPU threads, two members of one tiny
+grouped network in `tests/test_network_invariance.py` (they differ only in labels outside the compared trial, or not
+at all) differed by up to 2.5e-5 (EEGNet) and 6.7e-4 (ShallowConvNet) in score; with one thread the difference was 0.
+That test compares members of one group; it does not compare a grouped fit with a one-at-a-time fit (`M = 1`). The
+float64 comparison of grouped and one-at-a-time fits is `tests/test_numerics.py`.

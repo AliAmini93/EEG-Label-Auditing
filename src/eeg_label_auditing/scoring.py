@@ -1,6 +1,6 @@
 """Unit scores, own-label contrasts (R, RR, HT, HTc), assigned-label statistics and the recovery formulas.
 
-Written from the definitions of the audit statistics given in the accompanying manuscript (in preparation).
+Written from the definitions of the audit statistics given in the accompanying manuscript.
 
 Conventions: S (refits, units) is the mean correctness of each unit's scored rows against the ORIGINAL label; B
 (refits, units) is True where the unit's assigned label differs from the original; refit 0 is the unperturbed

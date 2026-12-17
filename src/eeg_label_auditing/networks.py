@@ -17,9 +17,23 @@
 * run_pipeline_readouts: the same training loop with side-effect-free read-outs (per-epoch test predictions, graded
   scores at listed epochs, final-epoch predictions for every row); used for the epoch-selection routes S and S0.
 
-Own implementation (PyTorch only). GPU floating-point reductions are not bitwise deterministic; multi-threaded CPU
-float32 kernels need not use the same reduction order for every member of a group (members with identical labels
-can drift apart by about 1e-5 after two epochs).
+Own implementation (PyTorch only).
+
+Numerical behaviour (see numerics.py and NUMERICAL_PROFILES in the docs):
+* The trainer is unchanged from the analyses. Which kernels it uses, and whether they are deterministic, is set by the
+  numerical profile of the process (numerics.py): `historical` keeps the library defaults of the archived jobs (on the
+  GPU: TF32 allowed in cuDNN convolutions, no deterministic algorithms); `deterministic_fp32` requests strict
+  deterministic algorithms and turns TF32 off.
+* Floating-point results can depend on the device, the library versions, the kernels chosen, TF32, the thread count
+  and the group shape (the number of models trained as one block). On a 10-thread CPU, members of one tiny grouped
+  network that differ only in labels elsewhere differed by up to 2.5e-5 (EEGNet) and 6.7e-4 (ShallowConvNet) in score
+  after two epochs; with one thread the difference was 0. These are differences between members of one group, not
+  between a grouped and a one-at-a-time fit.
+* With the deterministic FP32 profile on one GPU, changing sibling labels or inputs at a fixed group layout changed
+  no target model by a single bit on synthetic data, and groups of 55 and mixed groups of 30 gave bit-identical models
+  on the tested real-data routes. Groups of 110 and single models followed slightly different numerical paths on
+  synthetic data. This is evidence for the tested settings only, not a proof of invariance for every group size,
+  device or library version.
 """
 
 from __future__ import annotations

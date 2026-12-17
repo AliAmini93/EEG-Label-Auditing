@@ -5,7 +5,7 @@ Builds a small covariance window store with a planted own-label path: every tria
 reproduce its assigned label, while the trial-grouped reference (G500) cannot. Then: own-label refits (refit 0, LD
 refits at q = 0.05, q = 0.5 refits) -> scores against the true label -> per-participant cells -> cohort own-label
 effect per route, LD and IRL decisions with a paired comparison (Newcombe method 10 + exact McNemar), and the recovery
-estimators E* and MIX against the leak-free reference.
+estimators E* and MIX against the trial-grouped reference route.
 """
 
 from __future__ import annotations

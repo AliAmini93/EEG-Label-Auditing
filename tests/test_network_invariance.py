@@ -1,8 +1,10 @@
 """Grouped networks: per-model labels stay inside their model (CPU, tiny synthetic inputs, 2 epochs).
 
-Run single-threaded (torch.set_num_threads(1)), as the workflows do. Under multi-threaded CPU arithmetic the members
-of one grouped network are not reduced in the same order, and members with identical labels drift apart by about
-5e-5 after two epochs; that is numerical non-determinism, not an own-label path (see PROVENANCE.md, known limits)."""
+Run single-threaded (torch.set_num_threads(1)). The tests compare two members of ONE grouped network (no one-at-a-time
+fit; that comparison is in test_numerics.py). With ten CPU threads the members are not reduced in the same order, and
+they differed by up to 2.5e-5 (EEGNet, flipped trial), 4.6e-5 (EEGNet, identical labels) and 6.7e-4 (ShallowConvNet)
+after two epochs; with one thread the difference was 0. That is numerical non-determinism, not an own-label path
+(PROVENANCE.md)."""
 
 import numpy as np
 import pytest

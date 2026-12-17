@@ -1,5 +1,5 @@
 """The 232 paired contrasts of the reported comparison: method 10 is the default, method 8 reproduces the first
-(unpublished) analysis, and the correction changes intervals (76 of 232) but no classification (exact Holm p values and guards from the fixture)."""
+analysis, and the correction changes intervals (76 of 232) but no classification (exact Holm p values and guards from the fixture)."""
 
 import csv
 from pathlib import Path
