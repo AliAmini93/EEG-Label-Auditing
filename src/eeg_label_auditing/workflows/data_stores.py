@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from .. import runtime, units
-from ..data import dreyer2023, lee2019, lee2019_historical, stores
+from ..data import dreyer2023, hs_stroke, lee2019, lee2019_historical, stores
 
 
 def run_eligibility(a) -> int:
@@ -32,6 +32,16 @@ def _part(args):
 
 def run_build(a) -> int:
     out = Path(a.out)
+    if a.cohort == "hsstroke":
+        if a.recipe != "package":
+            raise SystemExit("--recipe historical exists for Lee2019 only")
+        clock = runtime.Clock()
+        info = hs_stroke.build_store(a.data, out, v3_root=a.v3, write_private_hashes=a.write_private_hashes)
+        units.atomic_json(out / "BUILD_RECEIPT.json", {"cohort": "hsstroke", **info, **clock.read()})
+        print(json.dumps(info))
+        return 0
+    if a.v3 or a.write_private_hashes:
+        raise SystemExit("--v3 and --write-private-hashes apply to --cohort hsstroke only")
     if a.recipe == "historical" and a.cohort != "lee2019":
         raise SystemExit("--recipe historical exists for Lee2019 only")
     parts = out / ("parts_historical" if a.recipe == "historical" else "parts")   # the two recipes never share parts
@@ -70,9 +80,12 @@ def add_parser(sub) -> None:
     p.add_argument("--out", required=True, help="output JSON (eligible participant numbers and exclusion counts)")
     p.set_defaults(func=run_eligibility)
     p = sub.add_parser("build-store", help="window store (covariances and EEG) from the raw data", description=stores.__doc__, formatter_class=fmt)
-    p.add_argument("--cohort", choices=("dreyer2023", "lee2019"), required=True)
-    p.add_argument("--data", required=True, help="Dreyer2023 Signals folder, or the folder with the Lee2019 MAT files")
+    p.add_argument("--cohort", choices=("dreyer2023", "lee2019", "hsstroke"), required=True)
+    p.add_argument("--data", required=True, help="Dreyer2023 Signals folder, Lee2019 MAT folder, or HS-Stroke v1 sourcedata folder")
     p.add_argument("--eligible", default=None, help="Dreyer2023: JSON written by 'eligibility'")
+    p.add_argument("--v3", default=None, help="HS-Stroke: optional corrected v3 sourcedata folder for cross-release verification")
+    p.add_argument("--write-private-hashes", action="store_true",
+                   help="HS-Stroke: store per-waveform SHA-256 hashes inside distinct.npz (mode 0600, keep strictly private)")
     p.add_argument("--recipe", choices=("package", "historical"), default="package",
                    help="Lee2019 only. historical: the stores of the earlier analyses, c3/ (whole-trial 4-s, for label-free) "
                         "and c4/ (six 2-s windows incl. pre-cue, session in meta); see data/lee2019_historical.py")
