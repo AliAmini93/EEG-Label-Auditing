@@ -2,7 +2,11 @@
 
 ## This repository
 
-Licensing is pending: no licence has been chosen and no licence grant is made or implied (README.md).
+No project-wide reuse licence is granted; licensing is pending and nothing in this repository makes or implies a reuse
+grant (see `README.md`). Applicable upstream software and dataset terms accompany their respective sources.
+
+Unlike the authors' separate `PMIS-EEG` repository, this repository contains no foundation-model code, no pretrained
+weights, and no Meta MAE-derived (CC BY-NC 4.0) components.
 
 ## Third-party software (not included; installed separately)
 
@@ -21,19 +25,22 @@ v1.11.0, BSD-3-Clause, copyright the MNE-Python contributors). The example file 
 form `Lnn` point to its lines. Users of that workflow should observe the MNE-Python licence.
 
 The convolutional networks follow the published EEGNet-8,2 (Lawhern et al., 2018) and ShallowConvNet (Schirrmeister
-et al., 2017) architectures, re-implemented for grouped training; no code of the original implementations is included.
+et al., 2017) architectures, re-implemented in PyTorch for grouped training; no code of the original implementations is
+included.
 
-The figures of `make-displays` use the GNU FreeFont TrueType files (FreeSans) already installed on the system; no font
-file is included (GNU FreeFont: GPL-3.0-or-later with a font exception). The generators under
-`src/eeg_label_auditing/displays/generators/` are the authors' own archived scripts (VENDOR.json).
+The figures of `make-displays` use the GNU FreeFont TrueType files (`FreeSans`) installed on the system; no font file
+is included (GNU FreeFont: GPL-3.0-or-later with a font exception). The generators under
+`src/eeg_label_auditing/displays/generators/` are the authors' own archived scripts (`VENDOR.json`).
 
 ## Methods
 
-Paired intervals follow Newcombe RG (1998), Statistics in Medicine 17:2635-2650 (methods 8 and 10); Table III of that
+Paired intervals follow Newcombe RG (1998), *Statistics in Medicine* 17:2635–2650 (methods 8 and 10); Table III of that
 article is used as test values. No article text is included.
 
 ## Datasets
 
-See docs/DATA_ACCESS.md. None is included. `build-store --cohort hsstroke` is a clean-room implementation of the
-documented HS-Stroke preprocessing and exact-copy deduplication specification (see PROVENANCE.md); users remain bound
-by the dataset's own terms.
+See `docs/DATA_ACCESS.md`. No dataset is distributed here. `tests/fixtures/paired_contrasts_232.tsv` holds cohort-level
+2x2 contingency counts and derived intervals computed from Dreyer et al. (2023, Zenodo 8089820, CC BY 4.0) with no
+participant-level records. `build-store --cohort hsstroke` is a clean-room implementation of the documented HS-Stroke
+preprocessing and exact-copy deduplication specification (see `PROVENANCE.md`); users remain bound by each dataset's
+own terms.

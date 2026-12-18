@@ -1,6 +1,6 @@
 # Offline wheel and source-distribution builds are verified with setuptools.build_meta (no installation or network
 # fetch; README.md). Versions in requirements.txt are the tested ones, not minimum requirements.
-# No licence is declared: licensing is pending (README.md, NOTICE.md).
+# No project-wide reuse licence is granted (README.md, NOTICE.md).
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -9,11 +9,15 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "eeg-label-auditing"
 version = "0.1.0.dev0"
-description = "Own-label refit audits of EEG decoding pipelines (private, pre-publication)"
+description = "Experimental code for own-label refit audits of EEG decoding pipelines"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = ["numpy", "scipy", "scikit-learn"]
+# Prevent accidental upload to PyPI while licensing and version selection are pending.
 classifiers = ["Private :: Do Not Upload"]
+
+[project.urls]
+Repository = "https://github.com/AliAmini93/EEG-Label-Auditing"
 
 [project.optional-dependencies]
 networks = ["torch"]
@@ -28,7 +32,7 @@ eeg-label-auditing = "eeg_label_auditing.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-# the vendored display generators and their manifests are data read by make-displays, not modules of the package
+# The vendored display generators and their manifests are data read by make-displays, not modules of the package.
 eeg_label_auditing = ["displays/*.json", "displays/generators/*/scripts/*.py"]
 
 [tool.pytest.ini_options]
