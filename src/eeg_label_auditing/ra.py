@@ -304,7 +304,26 @@ def copies_weighting(pw: list[dict]) -> tuple[list[dict], list[dict], dict]:
         mat.append({"cell": f"HR|waveform|{d}", "quantity": "MATERIAL (any criterion)", "n": n, "criterion": "any of the above",
                     "met": bool(flips or rates or big)})
     D = np.array([p["D_eff"] for p in pw])
-    summ = lambda v: {"mean": float(v.mean()), "median": float(np.median(v)), "min": float(v.min()), "max": float(v.max())}   # noqa: E731
+    summ = lambda v: {"mean": float(v.mean()), "median": float(np.median(v)), "min": float(v.min()), "max": float(v.max())} if v.size else {  # noqa: E731
+        "mean": float("nan"), "median": float("nan"), "min": float("nan"), "max": float("nan")}
+    clip_active = lambda val, cnt: bool(cnt > 0 and (val < 0.5 / cnt or val > 1.0 - 0.5 / cnt))          # noqa: E731
+    vr = {}
+    for tag in ("HG", "HR"):
+        for d in decs:
+            for f in ("rr_runs", "htc_runs", "ht_runs"):
+                a = np.array([p["row"][tag, d][f].var(ddof=1) for p in pw])
+                b = np.array([p["wave"][tag, d][f].var(ddof=1) for p in pw])
+                ok = b > 1e-12
+                q = a[ok] / b[ok]
+                bm = float(b.mean())
+                vr[f"{tag}|waveform|{d}|{f}"] = {
+                    "participants_used": int(ok.sum()), "n_zero_denominator": int((~ok).sum()), **summ(q),
+                    "ratio_of_mean_variances": float(a.mean() / bm) if bm > 0.0 else float("nan"),
+                }
+    act = {f"{d}|{c}": int(sum(clip_active(p["wave"]["HR", d]["a0"], {"n_conf_wave": p["wave"]["HR", d]["n_conf"], "W": p["W"],
+                                                                      "n_conf_rows": p["row"]["HR", d]["n_conf"]}[c]) for p in pw))
+           for d in decs for c in CLIPS}
+    act_hist = {d: int(sum(clip_active(p["row"]["HR", d]["a0"], p["row"]["HR", d]["n_conf"]) for p in pw)) for d in decs}
     checks = {}
     for p in pw:
         for k, v in p["checks"].items():
@@ -313,7 +332,9 @@ def copies_weighting(pw: list[dict]) -> tuple[list[dict], list[dict], dict]:
                "participants": n, "kish_design_effect_D_eff": summ(D), "effective_waveforms_N_eff": summ(np.array([p["W"] / p["D_eff"] for p in pw])),
                "waveforms_W": summ(np.array([float(p["W"]) for p in pw])), "rows_n": summ(np.array([float(p["n"]) for p in pw])),
                "kish_conditions": "D_eff equals the variance ratio only for independent waveform contributions with equal means and equal "
-                                  "variances; it is a descriptive weight summary, not a variance estimate",
+                                  "variances; it is a descriptive weight summary here, not a variance estimate",
+               "empirical_run_to_run_variance_ratio_row_over_waveform": vr, "A0_clip_active_participants": act,
+               "A0_clip_active_historical_rows": act_hist,
                "waveform_grouping_checks": checks, "material": {r["cell"]: r["met"] for r in mat if r["quantity"].startswith("MATERIAL")}}
     return rows, mat, summary
 

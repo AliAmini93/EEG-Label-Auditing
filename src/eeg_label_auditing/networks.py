@@ -19,7 +19,7 @@
 
 Own implementation (PyTorch only).
 
-Numerical behaviour (see numerics.py and NUMERICAL_PROFILES in the docs):
+Numerical behaviour (see numerics.py and docs/NUMERICS.md):
 * The trainer is unchanged from the analyses. Which kernels it uses, and whether they are deterministic, is set by the
   numerical profile of the process (numerics.py): `historical` keeps the library defaults of the archived jobs (on the
   GPU: TF32 allowed in cuDNN convolutions, no deterministic algorithms); `deterministic_fp32` requests strict

@@ -71,6 +71,9 @@ def test_waveform_weighting_with_copies_cli(tmp_path):
     s = json.loads((tmp_path / "o" / "RA3_summary.json").read_text())
     assert s["participants"] == 8 and s["kish_design_effect_D_eff"]["min"] > 1.0
     assert s["waveform_grouping_checks"]["flips_equal_regenerated_stream"] == 8
+    assert len(s["empirical_run_to_run_variance_ratio_row_over_waveform"]) == 12
+    assert set(s["A0_clip_active_historical_rows"]) == {"TSLR", "TSSVM"}
+    assert len(s["A0_clip_active_participants"]) == 6
     us[1]["flip__waveform"] = us[1]["flip__waveform"].copy()
     us[1]["flip__waveform"][1, 0] = ~us[1]["flip__waveform"][1, 0]                            # breaks the copy grouping
     assert not ra.waveform_participant(us[1], 1)["checks"]["flips_constant_within_waveform"]

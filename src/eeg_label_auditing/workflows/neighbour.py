@@ -11,8 +11,7 @@ blocked-reference  trial-grouped G500 reference refitted on the true labels (dos
                    and with contiguous folds (fifths of every recording run in acquisition order, not class-stratified);
                    TS+LR, TS+SVM, MDM, TS+1NN; window-level accuracy; cohort random - contiguous.
 
-Both were checked against the historical code on synthetic inputs only; their archived aggregates were made from
-private units and stores, so real-data parity is not verified here.
+Real-data parity scope is recorded in PROVENANCE.md (requires user-supplied unit directories or window stores).
 """
 
 from __future__ import annotations
