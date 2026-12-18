@@ -121,24 +121,6 @@ default. Method 8 (uncorrected phi) is available only as a labelled legacy optio
 method 10 but computed method 8. On the 232 paired intervals of the reported comparison, the correction widens 76
 intervals and changes no classification (`tests/test_paired_contrasts.py`).
 
-## Limitations
-
-* Remaining unsupported parts are listed in [docs/WORKFLOWS.md](docs/WORKFLOWS.md#unsupported-parts).
-* The planned `recovery --interval-rule` and `recovery --weighting waveform` flags are implemented as the separate
-  commands `interval-rules` and `waveform-weighting` (see [docs/WORKFLOWS.md](docs/WORKFLOWS.md)); defaults on
-  `recovery` are unchanged.
-* Real-data unit/store parity has been checked on the locally accessible private stores for the ported analyses
-  (PROVENANCE.md). One of the ten recovery studies (`R19A_lee2019`, including two of nine neighbour-label directories)
-  and the 1,660 real-data rerun units of the R24D-1 v2 numerical campaign were outside the mounted local verification
-  environment, and DEAP raw-data training execution requires an EULA-covered local copy; those subsets remain unverified
-  by this package directly.
-* The checks against the original analysis code were made by the authors with AI assistance. In the R24D-4B completion
-  pass, the Planner and Executor roles shared the same model and effort setting in one unified session; this is not an
-  independent or human code review, and no independent scientific reproduction has taken place.
-* Historical GPU network training jobs were not re-run on real data in blanket form; network predictions depend on
-  device, library versions, numerical profile and group layout (docs/NUMERICS.md).
-* No dataset is distributed here. DEAP requires its own end-user licence agreement. The HS-Stroke store builder
-  (`build-store --cohort hsstroke`) reads user-obtained Figshare archives locally.
 
 ## Licensing
 
