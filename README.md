@@ -1,117 +1,102 @@
 # EEG label auditing
 
-Code for own-label refit audits of EEG decoding pipelines. The audits test whether a pipeline's prediction for a
-held-out unit depends on the label assigned to that same unit (own-label dependence). A leakage route, for example
-samples shared between training and test windows, can create such dependence; a rejection does not by itself
-identify the route or measure score inflation. Recovery estimators then try to estimate, from the same refits, the
-score of a specified reference pipeline (not a leak-free or generalisation accuracy).
+Experimental code for own-label refit audits of EEG decoding pipelines, accompanying the ELPA manuscript. The audits
+test whether a pipeline's prediction for a held-out unit depends on the label assigned to that same unit (own-label
+dependence). A leakage route, for example samples shared between training and test windows, can create such dependence;
+a rejection does not by itself identify the route or measure score inflation. Recovery estimators then try to estimate,
+from the same refits, the score of a specified reference pipeline (not a leak-free or generalisation accuracy).
 
-**Status: private, pre-publication.** This repository has no public release, no DOI and no
-licence yet (see [Licensing](#licensing)).
+This release accompanies the study with no DOI or published article yet, and no project-wide reuse licence is granted
+(see [Licensing](#licensing) and [Citation](#citation)). Obtain the original datasets from their providers under their
+own terms ([Data access](docs/DATA_ACCESS.md)).
 
 ## What is here
 
 | Part | Content |
 |---|---|
-| `src/eeg_label_auditing/` | library: designs (folds, flips, seeded streams), scoring, recovery estimators (E\*, MIX, L0/U0), matched-refit decisions (LD, IRL, PERM-F, PERM-RF, HTc), Newcombe paired intervals, classical decoders, grouped EEGNet-8,2 / ShallowConvNet, dataset readers and window stores |
-| `src/eeg_label_auditing/workflows/` | 44 command-line workflows (`python -m eeg_label_auditing --help`): data and stores (including HS-Stroke), integrity (raw digests, unit-stream re-derivation, store comparison), refits, analyses, exploratory checks (DEAP decomposition/LOTO, thinning, C2S fold coupling, neighbour/blocked/sequence), post-outcome sensitivity analyses, numerical diagnostics and orchestration, regeneration of figures/tables and inline-table verification |
-| `src/eeg_label_auditing/displays/` | the archived figure and table generators of the manuscript (vendored with their provenance, `VENDOR.json`), the SHA-256 manifest of their cohort-level inputs and the declared post-generation table edits |
-| `configs/analysis_runs.json` | parameters of the analysis runs reported in the manuscript, per analysis (network runs: `numerics: historical`) |
-| `docs/` | [WORKFLOWS.md](docs/WORKFLOWS.md) (command order per analysis, glossary, unsupported parts), [SPECIFICATIONS.md](docs/SPECIFICATIONS.md) (declared specifications the analyses depend on), [NUMERICS.md](docs/NUMERICS.md) (numerical profiles of network training), [UNIT_LAYOUT.md](docs/UNIT_LAYOUT.md), [DATA_ACCESS.md](docs/DATA_ACCESS.md) |
-| `tests/` | unit tests, command-line tests, synthetic end-to-end tests, published worked examples and regression pins against a cohort-level fixture (CPU) |
-| `PROVENANCE.md` | where the code comes from and how it was checked against the original analysis code |
-| `NOTICE.md` | third-party software and datasets |
+| `src/eeg_label_auditing/` | library: designs (folds, flips, seeded streams), scoring, recovery estimators (`E*`, `MIX`, `L0`/`U0`), matched-refit decisions (`LD`, `IRL`, `PERM-F`, `PERM-RF`, `HTc`), Newcombe paired intervals, classical decoders, grouped EEGNet-8,2 / ShallowConvNet, dataset readers and window stores |
+| `src/eeg_label_auditing/workflows/` | 44 command-line workflows (`python -m eeg_label_auditing --help`): data and stores (Dreyer2023, Lee2019, HS-Stroke), integrity checks, refits, recovery and matched-refit analyses, DEAP decomposition/LOTO, thinning and fold-coupling, neighbour/blocked/sequence checks, post-outcome sensitivity analyses, numerical diagnostics, and figure/table regeneration |
+| `src/eeg_label_auditing/displays/` | vendored figure and table generators of the manuscript (`VENDOR.json`), SHA-256 manifest of their external cohort-level inputs (`manifest.json`), declared post-generation table edits (`post_edits.json`), and inline-table check definitions (`inline_tables.json`) |
+| `configs/analysis_runs.json` | reference parameters of the reported analysis runs (network runs: `numerics: historical`) |
+| `docs/` | [WORKFLOWS.md](docs/WORKFLOWS.md) (dataset-to-output map, command order, glossary, scope), [DATA_ACCESS.md](docs/DATA_ACCESS.md) (provider links, versions, local layout), [SPECIFICATIONS.md](docs/SPECIFICATIONS.md), [NUMERICS.md](docs/NUMERICS.md), [UNIT_LAYOUT.md](docs/UNIT_LAYOUT.md) |
+| `tests/` | unit tests, CLI tests, synthetic end-to-end tests, Newcombe (1998) worked examples, and a cohort-level regression fixture (CPU) |
+| `PROVENANCE.md` | code origin, porting changes, and verification scope |
+| `NOTICE.md` | third-party software, method, and dataset notices |
 
-No data, model weights or participant-level results are included, and no third-party article text.
-`tests/fixtures/paired_contrasts_232.tsv` holds cohort-level counts of the reported matched-refit comparison (see
-PROVENANCE.md).
+No EEG recordings, model weights, checkpoints, or participant-level results are included.
+`tests/fixtures/paired_contrasts_232.tsv` holds cohort-level 2x2 counts (`n = 83`, Dreyer2023, CC BY 4.0) of the
+reported matched-refit comparison (see [PROVENANCE.md](PROVENANCE.md)).
 
-## Requirements
+## Requirements and quick start
 
-Python 3.11 with the packages in `requirements.txt` (tested versions). PyTorch is needed only for the network
-workflows, MNE-Python only for the Dreyer2023 GDF reader and the external-recipe workflow, and matplotlib only for
-`make-displays` (and `verify-inline-tables` reads the cohort JSONs and manuscript `.tex` without editing them). Nothing needs to be installed from this repository: run it from the checkout with
-`PYTHONPATH=src`. Offline wheel and source-distribution builds from `pyproject.toml` are verified with
-`setuptools.build_meta` (e.g. `python -c "import setuptools.build_meta as m; m.build_wheel('dist')"` and
-`m.build_sdist('dist')`, without installing or fetching dependencies; inspect and test from an extracted wheel via
-`PYTHONPATH`).
+Use Linux and Python 3.11 with the tested package versions in `requirements.txt`. PyTorch is needed only for network
+workflows, MNE-Python only for Dreyer2023 GDF reading and `external-recipe-run`, and matplotlib only for
+`make-displays`. Nothing needs to be installed from this repository: run directly from a clean checkout with
+`PYTHONPATH=src`.
 
 ```bash
 cd EEG-Label-Auditing
 export PYTHONPATH="$PWD/src"
 python -m eeg_label_auditing --help
-python -m pytest -q tests                                  # about 1 min on CPU
+python -m pytest -q tests                                  # about 2-3 min on CPU
 python -m eeg_label_auditing synthetic-demo --out "demo output"
 ```
 
-### Offline packaging and troubleshooting
+To build a wheel and source distribution offline without fetching dependencies:
 
 ```bash
-# Build wheel and sdist offline without installing or fetching dependencies
 python -c "import setuptools.build_meta as m; m.build_wheel('/path/to/dist'); m.build_sdist('/path/to/dist')"
 ```
 
 Common issues:
 * **`--device cuda` fails (exit 4):** no CUDA GPU is visible (explicit requests never fall back to CPU; use `--device cpu` or `--device auto`).
-* **Parameter mismatch (exit 1):** an output folder holds `RUN_PARAMS.json` or completed units written with different parameters; point `--out` to a new empty folder instead of mixing profiles.
-* **Missing display inputs (exit 3):** `make-displays` lists every missing relative path from `displays/manifest.json`; supply either a full research archive (`--archive`) or a local directory holding those files (`--inputs-dir`).
+* **Parameter mismatch (exit 1):** an output folder already holds `RUN_PARAMS.json` or completed units written with different parameters; point `--out` to a new empty folder instead of mixing profiles.
+* **Missing display inputs (exit 3):** `make-displays` lists missing relative paths from `displays/manifest.json`; supply an external directory holding those pinned files (`--inputs-dir` or `--archive`).
 * **Matplotlib font/cache warnings:** set `MPLCONFIGDIR` to a writable directory; figure byte equality additionally requires matplotlib `3.10.7` and the GNU FreeFont TrueType files.
-* **PyTorch allocator warning:** on PyTorch `2.9.1+cu128`, prefer `PYTORCH_ALLOC_CONF` over the deprecated `PYTORCH_CUDA_ALLOC_CONF` (both are recorded in receipts; `docs/NUMERICS.md`).
+* **PyTorch allocator warning:** on PyTorch `2.9.1+cu128`, prefer `PYTORCH_ALLOC_CONF` over the deprecated `PYTORCH_CUDA_ALLOC_CONF` (both are recorded in receipts; [docs/NUMERICS.md](docs/NUMERICS.md)).
 
-The command line sets one BLAS thread per process. The classical, DEAP band-power and external-recipe refit commands
-parallelise over participants (`--workers`); the network commands run one participant at a time (`--shard i/n`
-splits participants across processes). Refit commands record their parameters in `RUN_PARAMS.json` in the output
-folder and refuse to add units built with other parameters.
+The CLI sets one BLAS thread per process. Classical, DEAP band-power, and external-recipe refit commands parallelise
+over participants (`--workers`); network commands run one participant at a time (`--shard i/n` splits participants
+across processes). Refit commands record parameters in `RUN_PARAMS.json` and refuse to mix parameters in one folder.
 
 ## Synthetic results versus reported results
 
-`synthetic-demo` and the tests run on **synthetic data**, with two exceptions. Numbers from the demonstration and
-from the synthetic tests are never results of the study. The exceptions: `tests/test_newcombe.py` checks the
-paired interval against the published worked examples of Newcombe (1998, Table III), and the regression fixture
-`tests/fixtures/paired_contrasts_232.tsv` holds cohort-level aggregates of the reported matched-refit comparison
-(counts of flagged participants, interval limits, Holm p values, guard results and classifications; no
-participant-level values), to which `tests/test_paired_contrasts.py` pins the paired-interval code. These pins
-check agreement with the original analysis arithmetic; they are not an independent validation and do not
-reproduce the study (PROVENANCE.md).
+`synthetic-demo` and `tests/` run on **synthetic data**, with two exceptions: `tests/test_newcombe.py` checks Newcombe
+(1998, Table III), and `tests/test_paired_contrasts.py` pins the paired-interval arithmetic to the 232 cohort-level rows
+in `tests/fixtures/paired_contrasts_232.tsv`. Numbers from `synthetic-demo` are never results of the study.
 
 The reported results come from the workflows in [docs/WORKFLOWS.md](docs/WORKFLOWS.md), run on the datasets in
 [docs/DATA_ACCESS.md](docs/DATA_ACCESS.md) with the parameters in `configs/analysis_runs.json`.
 
-Network predictions depend on the device, the library versions, the numerical profile and the grouping of models
-into training blocks. Re-running the network workflows therefore reproduces the protocol, but not necessarily
-bit-identical predictions. `--numerics historical` reproduces the library defaults of the archived runs (which were
-not deterministic); `deterministic_fp32` is the proposed default for new training, pending the owners' decision
-(docs/NUMERICS.md).
-From the same prediction units and historical CPU stores, the analysis and CPU-rerun workflows reproduced the
-archived aggregates on the locally mounted datasets: exact (`0.0`) for matched-refit (27,905 leaves), external-recipe
-(145 leaves), label-free (23 leaves), RA-1/RA-3/RA-5/RA-6, R0 replay (180 rows), DEAP decomposition/LOTO (404/114
-leaves), and E2 decision flags (98/98 mounted recovery flags), and within `<= 4.55e-13` for recovery (9/10 mounted
-studies), F4 cancellation CPU reruns (`<= 6.94e-18`), blocked reference (`<= 1.11e-16`), neighbour labels
-(`<= 1.39e-17`), pilot (`<= 4.44e-16`), and thinning/C2S (`<= 1.11e-16`). See PROVENANCE.md for exact scope, counts,
-and the unmounted subsets.
+Network predictions depend on device, library versions, numerical profile, and model grouping (`--max-group`).
+Re-running network workflows reproduces the protocol, not necessarily bit-identical legacy predictions.
+`--numerics historical` matches the non-deterministic library defaults of the archived runs; `deterministic_fp32` is
+the proposed default for new training ([docs/NUMERICS.md](docs/NUMERICS.md)).
+
+Verification in the authors' private environment checked exact or floating-point parity against the archived aggregates
+across all 10/10 recovery studies, matched-refit analyses, sensitivity analyses, all 9/9 neighbour-label directories,
+8/8 thinning/fold-coupling unit sets, DEAP decomposition/LOTO analyses, full CPU reruns (F4 cancellation, blocked
+reference, label-free), raw-data store rebuilds (Lee2019 historical `c3`/`c4` and HS-Stroke `v1`/`v3`, bitwise exact),
+and Dreyer2023 raw/unit integrity checks. Historical GPU network training jobs were not re-run in blanket form; the
+1,660 saved numerical-diagnostic rerun units and raw EULA-covered DEAP files were outside the local verification
+environment (DEAP trainers were exercised end to end on synthetic inputs). Exact scope, counts, and caveats are in
+[PROVENANCE.md](PROVENANCE.md).
 
 ## Figures and tables of the manuscript
 
-`make-displays --archive <research archive> --out <folder>` (or `--inputs-dir <local inputs folder>` with no full
-research checkout) regenerates the six figures and the sixteen generated main and supplementary tables of the manuscript
-from the cohort-level aggregates. It reads only the files listed in `src/eeg_label_auditing/displays/manifest.json`
-(29 display inputs, 1 reference table copy, and 17 readback inputs when `--manuscript-readback` is passed) and checks
-their SHA-256, listing all missing files together if any are absent. Every output is compared against its archived copy
-(or, when archived output files are absent on disk, against the reference SHA-256 recorded in `manifest.json`). The
-receipt separates data/table agreement (`data_tables_ok`) from figure byte equality (`figure_bytes_ok`) and rendering
-environment pins (`environment_font_ok`, `environment_matplotlib_matches_pin`). Tables and plotted data must be
-byte-equal; a figure byte difference fails the run only with `--strict`, because figure bytes depend on the matplotlib
-version and the fonts. With `--manuscript-readback`, any failed numerical check of the manuscript text fails the run.
-The two hand-typed inline tables (`tab:motivation` and `tab:status`) are not regenerated; `verify-inline-tables` checks
-their 24 numeric and status entries against `displays/inline_tables.json` and the pinned manuscript `.tex` files without
-editing the manuscript. Shipping the cohort-level aggregates as package fixtures remains an open owner decision (OD-4);
-the repository ships none of them.
+`make-displays --inputs-dir <folder> --out <out>` (or `--archive <archive root>`) regenerates the 6 figures (18 files)
+and 16 generated manuscript tables from the external pinned cohort-level inputs listed in
+`src/eeg_label_auditing/displays/manifest.json` (none of which are shipped in this repository). Several of those inputs
+are intermediate tables and `.tex` files from the private publication archive rather than direct outputs of the
+experimental commands, so `make-displays` and `verify-inline-tables` do **not** run standalone from scratch without
+supplying those external files; see [docs/WORKFLOWS.md](docs/WORKFLOWS.md#9-figures-and-tables-of-the-manuscript) for
+details.
 
 ## Post-outcome sensitivity analyses
 
-The analyses RA-1 to RA-7, the cross-variant decision-flag count and the label-sequence recipe were defined after the
-outcomes were known. They are options and separate commands; the defaults of every command reproduce the reported
-analyses (docs/WORKFLOWS.md, sections 8 and 10).
+The analyses RA-1 to RA-7, the cross-variant decision-flag count (E2), and `label-sequence` were defined after the
+outcomes were known. They are opt-in options and separate commands; the defaults of every command reproduce the
+reported analyses ([docs/WORKFLOWS.md](docs/WORKFLOWS.md#8-post-outcome-sensitivity-analyses-defaults-leave-every-reported-output-unchanged)).
 
 ## Paired intervals
 
@@ -121,13 +106,14 @@ default. Method 8 (uncorrected phi) is available only as a labelled legacy optio
 method 10 but computed method 8. On the 232 paired intervals of the reported comparison, the correction widens 76
 intervals and changes no classification (`tests/test_paired_contrasts.py`).
 
-
 ## Licensing
 
-Licensing of this code is **pending**. This repository does not carry a licence yet, and its contents make or imply
-no licence grant. Third-party software and datasets keep their own licences (NOTICE.md).
+No project-wide reuse licence is granted. Licensing of this code is pending, and its contents make or imply no licence
+grant. Third-party software and datasets keep their own terms ([NOTICE.md](NOTICE.md),
+[docs/DATA_ACCESS.md](docs/DATA_ACCESS.md)).
 
 ## Citation
 
-Citation details are pending; there is no DOI or published article yet. `CITATION.cff` holds the software
-metadata only.
+Cite the repository URL (`https://github.com/AliAmini93/EEG-Label-Auditing`) and commit SHA. This code release adds no
+result and is separate from the publication of the accompanying article; there is no DOI or published article yet. See
+`CITATION.cff` for machine-readable software metadata.
